@@ -464,8 +464,9 @@ export function drawInstrument(canvas, chart, options = {}) {
       const mid = houseMidAngle(h);
       const r = (g.mater + g.limbInner) / 2;
       // The app asks for semibold, but only Spectral's regular face ships with
-      // it, so regular is what it actually draws.
-      boxText(c, ROMAN[h - 1], `400 ${g.size * 0.032}px ${font.body}`, options.selectedHouse === h ? m.spec : m.deep,
+      // it, so regular is what it actually draws. A print sets them a little
+      // smaller (numeralScale) to keep VII and XII clear of the degree scale.
+      boxText(c, ROMAN[h - 1], `400 ${g.size * 0.032 * (options.numeralScale ?? 1)}px ${font.body}`, options.selectedHouse === h ? m.spec : m.deep,
         g.c.x + Math.cos(mid) * r, g.c.y + Math.sin(mid) * r);
     }
     stroke(c, circlePath(g.c.x, g.c.y, g.limbInner), solid(m.deep), 1.4);
