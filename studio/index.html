@@ -77,6 +77,7 @@
 </main>
 <script type="module">
   import { BROKER, longDay } from "/account/src/posters.js";
+  import { TEXTILE_FILES, textileBlob } from "/studio/src/textiles.js";
 
   const KEY = "astrolabe.studioKey";
   const $ = (id) => document.getElementById(id);
@@ -182,6 +183,23 @@
     }
   }
 
+  // The tapestries', blankets' and woven throw's own print files, one after
+  // another: each is drawn large, and five at once is too much for a laptop.
+  const TEXTILES = Object.keys(TEXTILE_FILES);
+  const textilesReady = (p) => TEXTILES.every((t) => (p.textilesReady ?? []).includes(t));
+  async function makeTextileFiles(p, source, progress = () => {}) {
+    const bitmap = await createImageBitmap(source);
+    for (const [i, item] of TEXTILES.entries()) {
+      progress(`Making the tapestry and blanket files (${i + 1} of ${TEXTILES.length})…`);
+      const res = await api(`/studio/textile?poster=${p.id}&item=${item}`, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: await textileBlob(item, bitmap) });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "A textile file didn't upload.");
+      Object.assign(p, body.poster);
+    }
+    bitmap.close();
+    if (!textilesReady(p)) throw new Error("not all of them were kept");
+  }
+
   async function renderDetail() {
     const box = $("detail");
     while (objectUrls.length) URL.revokeObjectURL(objectUrls.pop());
@@ -233,6 +251,7 @@
           upload.textContent = "Making the mug files…";
           let mugNote = "";
           try { await makeMugFiles(p, f); } catch (e) { mugNote = ` The mug files didn't save (${e.message}); use "Make the mug files" below.`; }
+          try { await makeTextileFiles(p, f, (m) => { upload.textContent = m; }); } catch (e) { mugNote += ` The tapestry and blanket files didn't save (${e.message}); use "Make the tapestry and blanket files" below.`; }
           tell((body.warnings.length ? "Uploaded, with warnings below." : "Uploaded. Send it as a proof when you're happy with it.") + mugNote);
           await renderDetail();
           $("warnings")?.replaceChildren(...body.warnings.map((w) => el("p", { className: "warn" }, w)));
@@ -255,6 +274,20 @@
         return renderDetail();
       } catch (e) { if (e.message !== "unauthorized") complain(`The mug files didn't save: ${e.message}`); }
       mugs.disabled = false; mugs.textContent = "Make the mug files";
+    });
+
+    // The same for artwork uploaded before tapestries and blankets.
+    const textiles = el("button", { className: "plain quiet-button", type: "button", hidden: !p.final || textilesReady(p) }, "Make the tapestry and blanket files");
+    textiles.addEventListener("click", async () => {
+      textiles.disabled = true;
+      try {
+        const res = await api(`/studio/file?poster=${p.id}&which=final`);
+        if (!res.ok) throw new Error("couldn't read the artwork");
+        await makeTextileFiles(p, await res.blob(), (m) => { textiles.textContent = m; });
+        tell("Tapestry and blanket files made.");
+        return renderDetail();
+      } catch (e) { if (e.message !== "unauthorized") complain(`The tapestry and blanket files didn't save: ${e.message}`); }
+      textiles.disabled = false; textiles.textContent = "Make the tapestry and blanket files";
     });
 
     const note = el("textarea", { id: "note", maxLength: 2000, placeholder: "Optional: a note to the customer, shown with the proof" });
@@ -284,6 +317,7 @@
       warnings,
       upload,
       mugs,
+      textiles,
       el("div", { className: "field" }, el("label", { htmlFor: "note" }, "Note to the customer"), note),
       send);
     if (p.status === "approved") work.append(el("p", { className: "note" }, "The customer has approved this one. Uploading a new file now changes what they download and print."));

@@ -40,6 +40,7 @@
   .poster .quote{ border-left: 2px solid rgba(176,140,63,0.4); padding-left: 10px; margin: 0; color: var(--muted); font-size: 14px; white-space: pre-wrap; }
   .poster .actions{ display: grid; gap: 8px; }
   .print-form{ display: grid; gap: 10px; }
+  .print-form[hidden] { display: none; }
   .print-form .row{ display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
   .print-form select{ max-width: 70%; }
   .print-form .total{ font-family: var(--font-display); color: var(--resist); font-variant-numeric: tabular-nums; }
@@ -208,8 +209,9 @@
   }
 
   // What a poster can be printed on: the paper print, or anything in the
-  // catalogue's `products` (the broker's goods.js). A poster has no paper
-  // border, so there is no border choice here.
+  // catalogue's `products` (the broker's goods.js) or `textiles` (its
+  // textiles.js). A poster has no paper border, so there is no border choice
+  // here.
   async function printForm(p, artImg) {
     const form = el("form", { className: "print-form" });
     form.append(el("span", { className: "plate-label" }, "Order a Print"));
@@ -220,8 +222,14 @@
     }
     const sizes = data.prints;
     // A mug prints from its own file, made in the studio with the artwork;
-    // until it exists the mug isn't offered for this poster.
-    const goods = (data.products || []).filter((g) => g.variants?.length && (g.id !== "mug" || p.mugReady));
+    // until it exists the mug isn't offered for this poster. Each size of
+    // tapestry and blanket has its own file too.
+    const ready = p.textilesReady || [];
+    const textiles = (data.textiles || []).map((g) => {
+      const variants = g.variants.filter((v) => ready.includes(v.variant));
+      return { ...g, variants, options: { size: g.options.size.filter((s) => variants.some((v) => v.options.size === s.key)) } };
+    });
+    const goods = [...(data.products || []).filter((g) => g.id !== "mug" || p.mugReady), ...textiles].filter((g) => g.variants?.length);
     const TITLES = { size: "Size", color: "Colour", frame: "Frame" };
 
     const product = el("select", { id: `product-${p.id}` },
