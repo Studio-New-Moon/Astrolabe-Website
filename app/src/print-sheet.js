@@ -18,6 +18,14 @@ export const PRINT_SCALE = 3.84;
 
 const FACES = { displayFont: "Cinzel, Georgia, serif", bodyFont: "Spectral, Georgia, serif" };
 
+/**
+ * How much smaller to draw the sheet for a canvas `inches` wide. About an inch
+ * of each side folds round the frame, so at full size the rim met the edge and
+ * the last line was cut off (seen on Gelato's own previews, 2026-12-25). Drawn
+ * this much smaller, the front face looks as the paper print does.
+ */
+export const canvasInset = (inches) => (inches - 2) / inches;
+
 /** Shrinks `text` until it fits `max`, and returns the size it settled on. */
 function fitFont(ctx, text, font, size, max, floor) {
   let s = size;
@@ -32,7 +40,7 @@ function fitFont(ctx, text, font, size, max, floor) {
  * from the Appearance panel. `title`, `subtitle` and `footer` are optional
  * lines, and an empty one leaves no gap.
  */
-export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle = "", footer = "", scale = PRINT_SCALE } = {}) {
+export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle = "", footer = "", scale = PRINT_SCALE, inset = 1 } = {}) {
   const { width: W, height: H } = SHEET;
   // Lettering is always the site's own faces, so a sheet never depends on what
   // a customer's device happens to have.
@@ -51,6 +59,9 @@ export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle
   const pal = look.palette;
   ctx.fillStyle = pal.ground;
   ctx.fillRect(0, 0, W, H);
+  // The ground still fills the sheet; only what is drawn on it draws in.
+  ctx.translate(W / 2 * (1 - inset), H / 2 * (1 - inset));
+  ctx.scale(inset, inset);
 
   // drawInstrument's mater is 0.42 of its square, so a 960 square puts an 806
   // wide instrument on a 900 sheet, 47 clear of each edge. It is struck at the

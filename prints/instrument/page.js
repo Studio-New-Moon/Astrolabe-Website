@@ -8,7 +8,7 @@ import { listProfiles, selectedProfileId } from "/app/src/profiles.js";
 import { natalPositions } from "/app/src/positions.js";
 import { POINT_INFO, signAt } from "/app/src/lore.js";
 import { SCHEMES, METALS, resolve } from "/chart/src/appearance.js";
-import { drawPrintSheet, sheetBlob, PRINT_SCALE } from "/app/src/print-sheet.js";
+import { drawPrintSheet, sheetBlob, canvasInset, PRINT_SCALE } from "/app/src/print-sheet.js";
 import { BROKER, call, money } from "/account/src/posters.js";
 
 const $ = (id) => document.getElementById(id);
@@ -169,7 +169,9 @@ function buildOrder() {
 /** Draws the full-size sheet, sends it, and answers its id. */
 async function sendSheet() {
   const { look, lines } = sheetOptions();
-  const canvas = await drawPrintSheet(document.createElement("canvas"), chartOf(person), look, { ...lines, scale: PRINT_SCALE });
+  // The preview is the front of a canvas; the file also needs the part that folds.
+  const inset = product === "canvas" ? canvasInset(parseInt(catalogue.prints[size].dimensions, 10)) : 1;
+  const canvas = await drawPrintSheet(document.createElement("canvas"), chartOf(person), look, { ...lines, scale: PRINT_SCALE, inset });
   const blob = await sheetBlob(canvas);
   canvas.width = canvas.height = 0;
   const res = await fetch(`${BROKER}/instrument/file`, { method: "PUT", headers: { "Content-Type": "image/png" }, body: blob });
