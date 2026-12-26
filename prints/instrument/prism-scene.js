@@ -36,7 +36,9 @@ vec3 middle() { return vec3(0., face.y / 2., 0.); }
 // The picture on the back face: colour premultiplied, and how solid it is.
 vec4 ink(vec2 p, float lod) {
   vec2 uv = vec2(p.x / face.x + .5, p.y / face.y);
-  vec4 c = lod < 0. ? texture(art, uv) : textureLod(art, uv, lod);
+  // Each pixel is already the average of AA x AA rays, so the picture is read
+  // that much finer (log2 of AA). Without it the lettering is softened twice.
+  vec4 c = lod < 0. ? texture(art, uv, -1.6) : textureLod(art, uv, lod);
   vec3 straight = c.a > .003 ? c.rgb / c.a : vec3(0.);
   return vec4(pow(straight, vec3(2.2)), c.a);
 }
