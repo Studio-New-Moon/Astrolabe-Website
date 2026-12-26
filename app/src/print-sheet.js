@@ -44,6 +44,31 @@ const lightness = (hex) => {
 /** Whether a ground colour is a dark one. */
 export const isDark = (hex) => lightness(hex) < 128;
 
+// The least clear space, on the 900 grid, between the edge of the sheet and
+// anything that sticks out past the instrument's rim. The rim itself is 47 clear.
+const CLEARANCE = 30;
+
+/**
+ * How far the instrument's ink reaches from its centre, sideways or up and
+ * down, in the pixels of a `struck` one. Planets close together push outward,
+ * and the scroll that ends their arm can run well past the rim. It is read off
+ * a small drawing, so it holds whatever the instrument draws.
+ */
+function reachOf(chart, options, struck) {
+  const probe = document.createElement("canvas");
+  drawInstrument(probe, chart, { ...options, size: struck, dpr: 1, room: Math.round(struck * 0.15) });
+  const n = probe.width;
+  const { data } = probe.getContext("2d").getImageData(0, 0, n, n);
+  let reach = 0;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (data[(y * n + x) * 4 + 3] > 8) reach = Math.max(reach, Math.abs(x + 0.5 - n / 2), Math.abs(y + 0.5 - n / 2));
+    }
+  }
+  probe.width = probe.height = 0;
+  return reach + 1;
+}
+
 /** Shrinks `text` until it fits `max`, and returns the size it settled on. */
 function fitFont(ctx, text, font, size, max, floor) {
   let s = size;
@@ -98,11 +123,16 @@ export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle
   const size = 960, struck = 680;
   const lines = [title, subtitle, footer].filter(Boolean).length;
   const cy = lines ? 520 : H / 2;
+  const options = { ...look, ...FACES, keepStyleSize: true, numeralScale: 0.8, selectedHouse: null, selectedPlanet: null };
+  // Most charts are drawn at full size. One that sticks out is drawn just
+  // small enough to keep its clearance, and never moved off centre.
+  const reach = reachOf(chart, options, struck);
+  const fit = Math.min(1, (W / 2 - CLEARANCE) / (reach * size / struck));
+  const dpr = scale * fit * size / struck;
   const plate = document.createElement("canvas");
-  drawInstrument(plate, chart, {
-    ...look, ...FACES, size: struck, dpr: scale * size / struck, keepStyleSize: true, numeralScale: 0.8, selectedHouse: null, selectedPlanet: null,
-  });
-  ctx.drawImage(plate, (W - size) / 2, cy - size / 2, size, size);
+  drawInstrument(plate, chart, { ...options, size: struck, dpr, room: Math.max(0, Math.ceil(reach - struck / 2)) });
+  const across = plate.width / scale;
+  ctx.drawImage(plate, W / 2 - across / 2, cy - across / 2, across, across);
   plate.width = plate.height = 0;   // hand the memory back; phones are short of it
 
   ctx.textAlign = "center";

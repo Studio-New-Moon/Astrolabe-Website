@@ -192,13 +192,13 @@ function makeLayer(width, height, dpr) {
 // ---------------------------------------------------------------------------
 // Geometry.
 
-function geometryFor(size) {
+function geometryFor(size, room = 0) {
   const mater = size * 0.42;
   const limbInner = mater * 0.84;
   const plate = limbInner * 0.97;
   return {
     size,
-    c: { x: size / 2, y: size / 2 },
+    c: { x: size / 2 + room, y: size / 2 + room },
     mater, limbInner, plate,
     equator: plate / capricornRadius(1),
     hub: size * 0.15,
@@ -235,17 +235,21 @@ export function drawInstrument(canvas, chart, options = {}) {
     symbol: options.symbolFont ?? "'Apple Symbols', 'Segoe UI Symbol', 'Noto Sans Symbols 2', 'Noto Sans Symbols', 'DejaVu Sans', sans-serif",
   };
 
-  canvas.width = Math.round(size * dpr);
-  canvas.height = Math.round(size * dpr);
+  // `room` widens the canvas on every side without enlarging the instrument,
+  // for the scrollwork of a crowded chart, which can run past the square.
+  const room = options.room ?? 0;
+  const across = size + 2 * room;
+  canvas.width = Math.round(across * dpr);
+  canvas.height = Math.round(across * dpr);
   if (!options.keepStyleSize) {
-    canvas.style.width = `${size}px`;
-    canvas.style.height = `${size}px`;
+    canvas.style.width = `${across}px`;
+    canvas.style.height = `${across}px`;
   }
   const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, size, size);
+  ctx.clearRect(0, 0, across, across);
 
-  const g = geometryFor(size);
+  const g = geometryFor(size, room);
   const asc = chart.ascendantLongitude;
   const ascAngle = retePoint(asc, 0, 1).angle;
   const screenAngle = (a) => a - ascAngle + 180;
