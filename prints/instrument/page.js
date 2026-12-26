@@ -267,7 +267,7 @@ lookRows({ metals: $("metals"), finishes: $("finishes"), fonts: $("fonts") }, {
 for (const [value, text] of [["block", "On a table"], ["flat", "Picture only"]]) {
   pill($("views"), "prismView", value, value === prismView, () => { prismView = value; drawPreview(); }, span(text));
 }
-$("scheme").value = look.scheme.id;
+$("scheme").value = asked.scheme ?? look.scheme.id;
 everyone.forEach((p, i) => $("person").append(option(i, p.name)));
 $("person").value = everyone.indexOf(person);
 $("personRow").hidden = everyone.length < 2;

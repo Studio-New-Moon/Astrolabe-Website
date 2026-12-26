@@ -4,7 +4,7 @@
 
 import { natalPositions } from "/app/src/positions.js";
 import { POINT_INFO, signAt } from "/app/src/lore.js";
-import { METALS } from "/chart/src/appearance.js";
+import { METALS, SCHEMES } from "/chart/src/appearance.js";
 import { PRINT_FONTS } from "/app/src/print-sheet.js";
 
 // Shown when nobody is saved here. The same invented person as the Chart tab.
@@ -88,6 +88,7 @@ export function lookFromAddress() {
   const q = new URLSearchParams(search);
   const one = (name, list) => (list.includes(q.get(name)) ? q.get(name) : null);
   return {
+    scheme: one("scheme", SCHEMES.map((s) => s.id)),
     metal: one("metal", METALS.map((m) => m.id)),
     finish: one("finish", ["polished", "tarnished"]),
     fontSet: one("lettering", PRINT_FONTS.map((f) => f.id)),

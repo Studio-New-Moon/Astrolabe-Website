@@ -1,21 +1,21 @@
 // The homepage's prism: the example chart in an acrylic block, redrawn as its
-// metal, finish, lettering and background are chosen. What is picked goes with
+// metal, colours, finish, lettering and background are chosen. What is picked goes with
 // the visitor to the order page, in the button's address.
 //
 // The page opens with a picture of the first look (prism.jpg), so nothing here
 // is needed to see it. Regenerate that picture if the scene, the instrument or
 // the example chart is redrawn.
 
-import { resolve } from "/chart/src/appearance.js";
-import { drawPrintSheet, prismLayout, PRINT_FONT_CSS } from "/app/src/print-sheet.js";
+import { SCHEMES, resolve } from "/chart/src/appearance.js";
+import { drawPrintSheet, prismLayout, isDark, PRINT_FONT_CSS } from "/app/src/print-sheet.js";
 import { EXAMPLE, chartOf, birthLine, signsLine, pill, picked, lookRows } from "/prints/instrument/look.js";
 import { prismScene } from "/prints/instrument/prism-scene.js";
 
 const INCHES = [6, 8];
 
 /** Draws the example prism, `width` pixels wide, or answers null. */
-export async function drawExample({ metal, finish, fontSet, background }, width) {
-  const { instrument } = resolve({ scheme: "brass", metal, tarnished: finish === "tarnished" });
+export async function drawExample({ scheme = "brass", metal, finish, fontSet, background }, width) {
+  const { instrument } = resolve({ scheme, metal, tarnished: finish === "tarnished" });
   const clear = background === "clear";
   const art = await drawPrintSheet(document.createElement("canvas"), chartOf(EXAMPLE), instrument, {
     title: EXAMPLE.name, subtitle: birthLine(EXAMPLE), footer: signsLine(EXAMPLE), fontSet,
@@ -33,7 +33,7 @@ export function initPrism(section) {
     document.head.append(link);
   });
 
-  const chosen = () => ({ metal: picked("metal"), finish: picked("finish"), fontSet: picked("fontSet"), background: picked("background") });
+  const chosen = () => ({ scheme: picked("scheme"), metal: picked("metal"), finish: picked("finish"), fontSet: picked("fontSet"), background: picked("background") });
   let drawing = 0;
   async function redraw() {
     const mine = ++drawing;
@@ -52,8 +52,18 @@ export function initPrism(section) {
 
   lookRows({ metals: $("metals"), finishes: $("finishes"), fonts: $("fonts") },
     { metal: "brass", finish: "polished", fontSet: "engraved" }, redraw);
-  for (const [value, text] of [["clear", "Clear"], ["full", "Dark"]]) {
-    pill($("backgrounds"), "background", value, value === "clear", redraw, document.createTextNode(text));
+  // The filled background is the scheme's own ground, and two of those are pale.
+  const filled = document.createTextNode("Dark");
+  for (const s of SCHEMES) {
+    const swatch = Object.assign(document.createElement("span"), { className: "swatch" });
+    swatch.style.background = `linear-gradient(135deg, ${s.ground} 50%, ${s.resist} 50%)`;
+    pill($("schemes"), "scheme", s.id, s.id === "brass", () => {
+      filled.data = isDark(s.ground) ? "Dark" : "Light";
+      redraw();
+    }, swatch, document.createTextNode(s.name));
+  }
+  for (const [value, text] of [["clear", document.createTextNode("Clear")], ["full", filled]]) {
+    pill($("backgrounds"), "background", value, value === "clear", redraw, text);
   }
   $("choices").hidden = false;
 }
