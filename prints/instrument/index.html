@@ -59,6 +59,7 @@
   .sheet[data-frame="white"]{ border-color: #f2efe8; }
   .sheet[data-frame="natural-wood"]{ border-color: #c9a273; }
   .sheet[data-frame="dark-wood"]{ border-color: #4a2f1e; }
+  .page .intro p{ text-wrap: pretty; }
   /* A prism: standing in its scene (prism-scene.js), or its picture alone. */
   .sheet.scene{ max-width: 560px; border-radius: 12px; overflow: hidden; }
   .sheet.prism:not(.scene) canvas{ background: #cfc0a6; }
@@ -137,7 +138,8 @@
   <section class="card featured" id="addCard" hidden>
     <span class="plate-label">Start With Your Chart</span>
     <p>This is an example, for an invented person. Add your birth date, time,
-    and place on the Chart tab, then come back here to print your own.</p>
+    and place on the Chart tab, then come back here to print your own.
+    <span id="kept" hidden>The metal, finish, and lettering you chose will be waiting.</span></p>
     <p><a class="metal-button wide" href="/app/">Add Your Chart</a></p>
   </section>
 

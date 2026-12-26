@@ -6,23 +6,18 @@
 
 import { listProfiles, selectedProfileId } from "/app/src/profiles.js";
 import { natalPositions } from "/app/src/positions.js";
-import { POINT_INFO, signAt } from "/app/src/lore.js";
-import { SCHEMES, METALS, resolve } from "/chart/src/appearance.js";
-import { drawPrintSheet, sheetBlob, canvasInset, prismLayout, isDark, PRINT_SCALE, PRINT_FONTS } from "/app/src/print-sheet.js";
+import { SCHEMES, resolve } from "/chart/src/appearance.js";
+import { drawPrintSheet, sheetBlob, canvasInset, prismLayout, isDark, PRINT_SCALE } from "/app/src/print-sheet.js";
+import { EXAMPLE, chartOf, birthLine, signsLine, pill, picked, lookRows, lookFromAddress } from "./look.js";
 import { prismScene } from "./prism-scene.js";
 import { BROKER, call, money } from "/account/src/posters.js";
 
 const $ = (id) => document.getElementById(id);
 
-// Shown when nobody is saved here. The same invented person as the Chart tab.
-const EXAMPLE = {
-  id: null, name: "Alex Rivera", date: "1990-03-16", time: "14:15", timeMode: "exact",
-  place: { name: "New York, New York, United States", latitude: 40.7128, longitude: -74.006, timeZoneID: "America/New_York" },
-};
-
 const people = listProfiles().filter((p) => natalPositions(p));
 const example = people.length === 0;
 const everyone = example ? [EXAMPLE] : people;
+const asked = lookFromAddress();   // from the homepage's prism
 let person = everyone.find((p) => p.id === selectedProfileId()) ?? everyone[0];
 
 function problem(message) {
@@ -30,46 +25,18 @@ function problem(message) {
   $("problem").hidden = !message;
 }
 
-/** What is picked in a row of pills. */
-const picked = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
-
 const option = (value, text) => Object.assign(document.createElement("option"), { value, textContent: text });
 
 // ------------------------------------------------------------ the sheet
 
-function chartOf(profile) {
-  const p = natalPositions(profile);
-  return {
-    ascendantLongitude: p.ascendant, midheavenLongitude: p.midheaven, latitude: profile.place.latitude,
-    bodies: Object.entries(p.planets).map(([name, b]) => ({ name, longitude: b.longitude, retrograde: b.isRetrograde })),
-    // Selena sits opposite Lilith and is left off the instrument, as on the Chart tab.
-    points: Object.entries(p.points).filter(([name]) => name !== "whiteMoonSelena")
-      .map(([name, b]) => ({ name, longitude: b.longitude, retrograde: b.isRetrograde, isPoint: true, glyph: POINT_INFO[name].glyph })),
-  };
-}
-
-function birthLine({ date, time, place }) {
-  const [y, m, d] = date.split("-").map(Number);
-  const [hh, mm] = time.split(":").map(Number);
-  // UTC on both sides, so the reader's own zone can't move the day or hour.
-  const at = new Date(Date.UTC(2000, 0, 1, hh, mm));
-  at.setUTCFullYear(y, m - 1, d);
-  const day = at.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
-  const clock = at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
-  return [day, clock, place.name].filter(Boolean).join(" · ");
-}
-
 function sheetOptions() {
-  const p = natalPositions(person);
-  const sign = (longitude) => signAt(longitude).name;
   return {
     look: resolve({ scheme: $("scheme").value, metal: picked("metal"), tarnished: picked("finish") === "tarnished" }).instrument,
     lines: {
       fontSet: picked("fontSet"),
       title: $("title").value.trim(),
       subtitle: $("showBirth").checked ? birthLine(person) : "",
-      footer: $("showBig3").checked
-        ? `Sun in ${sign(p.planets.sun.longitude)} · Moon in ${sign(p.planets.moon.longitude)} · ${sign(p.ascendant)} Rising` : "",
+      footer: $("showBig3").checked ? signsLine(person) : "",
     },
   };
 }
@@ -131,6 +98,8 @@ const sizesOf = (id) => {
 
 /** The chosen prism's `sheet`, or null for anything else. */
 function prismChosen() {
+  // Nobody saved here yet: the homepage's prism, as it was left.
+  if (example) return asked.product ? { inches: [6, 8], dpi: 0, pixels: null, clear: asked.background === "clear" } : null;
   return (catalogue && wall()?.kind === "prism" && chosen().sheet) || null;
 }
 
@@ -191,13 +160,15 @@ function buildSizes() {
     radio($("sizes"), "size", i === size, () => { size = i; redrawPrism(); }, span(s.label), span(s.dimensions, "dim"), span("", "price")));
 }
 
+// The 6 x 8 is the prism with room for the name.
+const mediumPrism = (sizes) => Math.max(0, sizes.findIndex((s) => s.key === "6x8"));
+
 /** Prints and prisms come in different sizes, so moving between them starts at one that suits. */
 function pick(id) {
   const before = sizesOf(product), after = sizesOf(id);
   product = id;
   if (before === after) return;
-  // The 6 x 8 is the one with room for the name.
-  size = Math.max(0, after.findIndex((s) => s.key === "6x8"));
+  size = mediumPrism(after);
   buildSizes();
   drawPreview();
 }
@@ -207,10 +178,10 @@ const span = (text, className = "") => Object.assign(document.createElement("spa
 
 function buildOrder() {
   const from = (cents) => span(`from ${money(Math.min(...cents))}`, "from");
-  radio($("products"), "product", true, () => pick("paper"), span("Paper print"),
+  radio($("products"), "product", product === "paper", () => pick("paper"), span("Paper print"),
     from(catalogue.prints.flatMap((p) => p.papers.map((x) => x.unitCents))));
   for (const p of catalogue.products) {
-    radio($("products"), "product", false, () => pick(p.id), span(p.name), from(p.variants.map((v) => v.unitCents)));
+    radio($("products"), "product", product === p.id, () => pick(p.id), span(p.name), from(p.variants.map((v) => v.unitCents)));
     for (const f of p.options.frame ?? []) {
       frame ??= f.key;
       radio($("frames"), "frame", f.key === frame, () => { frame = f.key; }, span(f.label));
@@ -278,28 +249,13 @@ window.addEventListener("pageshow", (e) => { if (e.persisted) restore(); });
 
 const look = resolve();
 SCHEMES.forEach((s) => $("scheme").append(option(s.id, s.name)));
-const pill = (parent, name, value, checked, ...children) => {
-  const label = document.createElement("label");
-  const input = Object.assign(document.createElement("input"), { type: "radio", name, value, checked });
-  input.addEventListener("change", drawPreview);
-  label.append(input, ...children);
-  parent.append(label);
-  return label;
-};
-METALS.forEach((m) => {
-  const swatch = span("", "swatch");
-  swatch.style.background = `linear-gradient(135deg, ${m.dark}, ${m.base} 30%, ${m.spec} 48%, ${m.lit} 58%, ${m.mid} 80%, ${m.dark})`;
-  pill($("metals"), "metal", m.id, m.id === look.metal.id, swatch, span(m.name));
-});
-for (const [value, text] of [["polished", "Polished"], ["tarnished", "Tarnished"]]) {
-  pill($("finishes"), "finish", value, (value === "tarnished") === look.tarnished, span(text));
-}
-PRINT_FONTS.forEach((f, i) => {
-  pill($("fonts"), "fontSet", f.id, i === 0, span(f.name)).style.fontFamily = `"${f.display}", Georgia, serif`;
-});
+lookRows({ metals: $("metals"), finishes: $("finishes"), fonts: $("fonts") }, {
+  metal: asked.metal ?? look.metal.id,
+  finish: asked.finish ?? (look.tarnished ? "tarnished" : "polished"),
+  fontSet: asked.fontSet ?? "engraved",
+}, drawPreview);
 for (const [value, text] of [["block", "On a table"], ["flat", "Picture only"]]) {
-  pill($("views"), "prismView", value, value === prismView, span(text))
-    .querySelector("input").addEventListener("change", () => { prismView = value; drawPreview(); });
+  pill($("views"), "prismView", value, value === prismView, () => { prismView = value; drawPreview(); }, span(text));
 }
 $("scheme").value = look.scheme.id;
 everyone.forEach((p, i) => $("person").append(option(i, p.name)));
@@ -313,6 +269,7 @@ choosePerson(person);
 
 if (example) {
   $("addCard").hidden = false;
+  $("kept").hidden = !asked.product;
   $("caption").textContent = "An example, for an invented person.";
 } else {
   try {
@@ -322,7 +279,13 @@ if (example) {
     // The prisms' list is missing whenever their printer is off.
     const { prisms = [], products, ...rest } = data.instrument;
     catalogue = { ...rest, products: [...products, ...prisms], maxQuantity: data.maxQuantity };
+    if (asked.product && prisms.length) {
+      product = asked.product;
+      background = asked.background ?? background;
+      size = mediumPrism(sizesOf(product));
+    }
     buildOrder();
+    if (prismChosen()) drawPreview();
     $("order").hidden = false;
   } catch (err) {
     console.error(err);

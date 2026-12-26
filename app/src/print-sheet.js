@@ -16,6 +16,9 @@ export const SHEET = { width: 900, height: 1200 };
 // inch Small, 192 Medium and 144 Large.
 export const PRINT_SCALE = 3.84;
 
+/** A stylesheet with every face below, for a page that doesn't link its own. */
+export const PRINT_FONT_CSS = "https://fonts.googleapis.com/css2?family=Spectral:wght@400;600&family=Cinzel:wght@600;700&family=Bodoni+Moda:opsz,wght@6..96,600..700&family=Marcellus&family=Cormorant+SC:wght@600;700&family=EB+Garamond:wght@400;600&family=Source+Serif+4:wght@600;700&family=Inter:wght@400;600&display=swap";
+
 /**
  * The app's four type sets, as a print has them. On screen three of them use
  * faces a device may or may not have (Didot, Copperplate, New York), so a print

@@ -191,6 +191,32 @@
      qualify. */
   @media (max-width:599.98px), (max-height:599.98px){ #motion{ display:none; } }
 
+  /* The prism, first under the welcome screen: the block beside its choices,
+     or above them where there isn't the width. */
+  .prism-feature{ display:grid; gap:clamp(18px, 4vw, 40px); align-items:start; }
+  @media (min-width:900px){ .prism-feature{ grid-template-columns:minmax(0, 1.12fr) minmax(0, 1fr); } }
+  .prism-stage{
+    position:relative; aspect-ratio:1.02; width:100%; max-width:620px; margin:0 auto; overflow:hidden;
+    border-radius:14px; border:1px solid rgba(200,153,63,.45); box-shadow:0 18px 50px rgba(0,0,0,.5);
+  }
+  .prism-stage > *{ position:absolute; inset:0; width:100%; height:100%; }
+  .prism-choices[hidden], .prism-stage [hidden]{ display:none; }
+  .prism-choices{ display:grid; gap:12px; margin-top:18px; }
+  .prism-band.band:first-child{ padding-top:clamp(28px, 4vw, 40px); }
+  .prism-words .plate{ margin-top:16px; }
+  .pick-pair{ display:flex; flex-wrap:wrap; gap:12px 28px; }
+  .pick > span{ display:block; font-size:14px; color:var(--muted); margin-bottom:6px; }
+  .choice{ display:flex; flex-wrap:wrap; gap:8px; }
+  .choice label{
+    position:relative; display:inline-flex; align-items:center; gap:6px; cursor:pointer;
+    background:var(--panel); border:1px solid rgba(176,140,63,0.25);
+    border-radius:999px; padding:7px 12px; font-size:14px; color:var(--ink);
+  }
+  .choice label:has(:checked){ border-color:var(--bright); box-shadow:inset 0 0 0 1px var(--bright); }
+  .choice input{ position:absolute; opacity:0; pointer-events:none; }
+  .choice label:has(:focus-visible){ outline:2px solid var(--bright); outline-offset:2px; }
+  .choice .swatch{ width:18px; height:18px; border-radius:50%; box-shadow:inset 0 0 0 1px rgba(0,0,0,0.35); }
+
   .philosophy{ text-align:center; }
   .philosophy .plate-label{ display:block; margin-bottom:14px; }
   .philosophy p{
@@ -293,6 +319,7 @@
     <a class="nav-name" href="#top" aria-label="Follow My Astrolabe, back to the top"><span class="small">FOLLOW MY</span>ASTROLABE</a>
     <nav class="nav-links" aria-label="Sections">
       <a class="nav-app" href="/app/">Open the App</a>
+      <a href="#prism">Prism</a>
       <a href="#readings">Readings</a>
       <a class="nav-minor" href="#instrument">Instrument</a>
       <a href="#signs">Signs</a>
@@ -329,9 +356,37 @@
 </section>
 
 <main>
+<section class="band prism-band" id="prism" aria-labelledby="prism-title">
+  <div class="wrap wide">
+    <p class="lede">Your Path, Cast in Metal</p>
+    <div class="prism-feature">
+      <div class="prism-stage">
+        <img src="/assets/home/prism.jpg" alt="An example birth chart, drawn as a brass astrolabe in a solid acrylic block standing on a table" width="1240" height="1216">
+        <canvas data-prism="canvas" aria-hidden="true" hidden></canvas>
+      </div>
+      <div class="feature prism-words">
+        <span class="plate-label">Made From Your Own Chart</span>
+        <h2 id="prism-title">Your Birth Chart, as an Instrument You Can Hold.</h2>
+        <p>Every planet is set where it stood when you were born. Have it made as a solid acrylic prism for your desk or a print for your wall, in the metal and lettering you choose.</p>
+        <div class="prism-choices" data-prism="choices" hidden>
+          <div class="pick"><span id="pMetal">Metal</span><div class="choice" data-prism="metals" role="radiogroup" aria-labelledby="pMetal"></div></div>
+          <div class="pick-pair">
+            <div class="pick"><span id="pFinish">Finish</span><div class="choice" data-prism="finishes" role="radiogroup" aria-labelledby="pFinish"></div></div>
+            <div class="pick"><span id="pBack">Background</span><div class="choice" data-prism="backgrounds" role="radiogroup" aria-labelledby="pBack"></div></div>
+          </div>
+          <div class="pick"><span id="pFont">Lettering</span><div class="choice" data-prism="fonts" role="radiogroup" aria-labelledby="pFont"></div></div>
+        </div>
+        <div class="plate actions">
+          <div class="action"><a class="metal-button" data-prism="order" href="/prints/instrument/?product=prism">Make Yours</a><p class="note" id="prismPrice">Acrylic prisms and wall prints, made to order</p></div>
+        </div>
+      </div>
+    </div>
+    <p class="fine">An illustration, showing an invented person's chart.</p>
+  </div>
+</section>
+
 <section class="band" aria-labelledby="rising-title">
   <div class="wrap">
-    <p class="lede">Your Path, Cast in Metal</p>
     <div class="feature card">
       <span class="plate-label">Your Rising Sign, First</span>
       <h2 id="rising-title">Laid Out From Your Rising Sign, Not Your Sun.</h2>
@@ -543,6 +598,7 @@
           <a href="/app/">Cast a Chart</a>
           <a href="#instrument">The Instrument</a>
           <a href="#signs">The Signs</a>
+          <a href="#prism">Your Chart in Acrylic</a>
           <a href="#prints">Prints</a>
         </div>
         <div class="footer-col">
@@ -566,6 +622,14 @@
   // section's plate sits in it whole; loaded when wanted, so the buttons work
   // whether or not the frames arrive.
   import("/app/src/filigree.js").then((m) => m.mountFiligrees(document.querySelector("main"))).catch(() => {});
+  // The prism opens as a picture. Its choices are loaded as it comes near, and
+  // without them the picture and the button still stand.
+  const prism = document.getElementById("prism");
+  new IntersectionObserver(([e], seen) => {
+    if (!e.isIntersecting) return;
+    seen.disconnect();
+    import("/assets/home/prism.js").then((m) => m.initPrism(prism)).catch(console.error);
+  }, { rootMargin: "400px 0px" }).observe(prism);
   initBackdrop(document.querySelector(".backdrop"));
   const welcome = document.querySelector(".welcome");
   initWelcome(welcome);
@@ -617,6 +681,17 @@
           }
           el.hidden = false;
         });
+
+        // The least a prism costs, and the least an instrument print does.
+        var own = data.instrument;
+        if (own && own.prisms && own.prisms.length && own.prints) {
+          var least = function (list) { return money(Math.min.apply(null, list), "usd"); };
+          document.getElementById("prismPrice").textContent = "Acrylic prisms from " +
+            least(own.prisms[0].variants.map(function (v) { return v.unitCents; })) + ", prints from " +
+            least(own.prints.reduce(function (all, p) {
+              return all.concat(p.papers.map(function (q) { return q.unitCents; }));
+            }, []));
+        }
 
         // Each paper with what it costs from the smallest size to the
         // largest; every size lists the same papers in the same order.

@@ -1,0 +1,59 @@
+// The homepage's prism: the example chart in an acrylic block, redrawn as its
+// metal, finish, lettering and background are chosen. What is picked goes with
+// the visitor to the order page, in the button's address.
+//
+// The page opens with a picture of the first look (prism.jpg), so nothing here
+// is needed to see it. Regenerate that picture if the scene, the instrument or
+// the example chart is redrawn.
+
+import { resolve } from "/chart/src/appearance.js";
+import { drawPrintSheet, prismLayout, PRINT_FONT_CSS } from "/app/src/print-sheet.js";
+import { EXAMPLE, chartOf, birthLine, signsLine, pill, picked, lookRows } from "/prints/instrument/look.js";
+import { prismScene } from "/prints/instrument/prism-scene.js";
+
+const INCHES = [6, 8];
+
+/** Draws the example prism, `width` pixels wide, or answers null. */
+export async function drawExample({ metal, finish, fontSet, background }, width) {
+  const { instrument } = resolve({ scheme: "brass", metal, tarnished: finish === "tarnished" });
+  const clear = background === "clear";
+  const art = await drawPrintSheet(document.createElement("canvas"), chartOf(EXAMPLE), instrument, {
+    title: EXAMPLE.name, subtitle: birthLine(EXAMPLE), footer: signsLine(EXAMPLE), fontSet,
+    ...prismLayout({ inches: INCHES, dpi: 0, pixels: null, clear }), scale: 1.6,
+  });
+  return prismScene(art, { inches: INCHES, clear }, width);
+}
+
+export function initPrism(section) {
+  const $ = (name) => section.querySelector(`[data-prism="${name}"]`);
+  const canvas = $("canvas"), button = $("order");
+  // Drawn before this arrives, the lettering would come out in a stand-in face.
+  const faces = new Promise((done) => {
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: PRINT_FONT_CSS, onload: done, onerror: done });
+    document.head.append(link);
+  });
+
+  const chosen = () => ({ metal: picked("metal"), finish: picked("finish"), fontSet: picked("fontSet"), background: picked("background") });
+  let drawing = 0;
+  async function redraw() {
+    const mine = ++drawing;
+    const look = chosen();
+    const { fontSet, ...rest } = look;
+    button.href = `/prints/instrument/?${new URLSearchParams({ product: "prism", ...rest, lettering: fontSet })}`;
+    const width = Math.round(Math.min(620, canvas.parentNode.clientWidth) * Math.min(devicePixelRatio || 1, 2));
+    await faces;
+    const scene = await drawExample(look, width);
+    if (!scene || mine !== drawing) return;
+    canvas.width = scene.width;
+    canvas.height = scene.height;
+    canvas.getContext("2d").drawImage(scene, 0, 0);
+    canvas.hidden = false;
+  }
+
+  lookRows({ metals: $("metals"), finishes: $("finishes"), fonts: $("fonts") },
+    { metal: "brass", finish: "polished", fontSet: "engraved" }, redraw);
+  for (const [value, text] of [["full", "Dark"], ["clear", "Clear"]]) {
+    pill($("backgrounds"), "background", value, value === "full", redraw, document.createTextNode(text));
+  }
+  $("choices").hidden = false;
+}
