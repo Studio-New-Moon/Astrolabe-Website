@@ -1,8 +1,8 @@
-// The web app: the iPhone app's five tabs in one page.
+// The web app: the iPhone app's four tabs in one page.
 //
-// Chart, Areas, Signs, Tarot, and Sky, in the app's order, each under its own
+// Chart, Areas, Signs, and Sky, in the app's order, each under its own
 // inline title, routed by the hash (#chart, #areas, #areas/love, #chart/whole,
-// #signs, #tarot, #sky) so the page stays one file to cache offline and one
+// #signs, #sky) so the page stays one file to cache offline and one
 // origin for localStorage. Detail pages rise as sheets with the app's close
 // glyph, as they do on a phone.
 //
@@ -22,14 +22,14 @@ import { mountInstrument } from "../../chart/src/instrument-view.js";
 import { studImage } from "../../chart/src/instrument.js";
 import { loadPlaces, searchPlaces } from "../../chart/src/places.js";
 import { listProfiles, getProfile, saveProfile, deleteProfile, selectedProfileId, selectProfile, requestPersistentStorage } from "./profiles.js";
-import { fetchReadings, readerDay } from "./readings.js";
+import { fetchReadings } from "./readings.js";
 import { ICONS, moonApsideGlyph } from "./icons.js";
 import { chartWheelSVG } from "./chart-wheel.js";
 import { filigree, mountFiligrees } from "./filigree.js";
 import { mountSky } from "./sky.js";
 import {
   SIGNS, signAt, ROMAN, ORDINAL, rulerOf, rulerSubject, subject, PLANET_NAMES, PLANET_GLYPHS, POINT_INFO, ANGLE_INFO,
-  HOUSE_TITLES, HOUSE_COVERS, HOUSE_ESSENCES, AREAS, ASPECT_KINDS, matchAspect, TAROT, SIGN_READINGS,
+  HOUSE_TITLES, HOUSE_COVERS, HOUSE_ESSENCES, AREAS, ASPECT_KINDS, matchAspect, SIGN_READINGS,
   retrogradeNote, CHIRON_RETROGRADE_NOTE, moonPhase, sectName, PLANET_SYMBOLISM } from "./lore.js";
 
 const $ = (id) => document.getElementById(id);
@@ -38,7 +38,6 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const md = (s) => esc(s).replace(/(^|[\s(“"'—])_([^_]+)_/g, "$1<em>$2</em>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*([^*]+)\*/g, "<em>$1</em>");
 const icon = (name) => ICONS[name] ?? "";
 const norm = (d) => ((d % 360) + 360) % 360;
-const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private window: forget it */ } },
@@ -86,22 +85,20 @@ const TABS = [
   { id: "chart", title: "Chart", icon: "chart", fill: "chartFill" },
   { id: "areas", title: "Areas", icon: "areas", fill: "areasFill" },
   { id: "signs", title: "Signs", icon: "signs", fill: "signsFill" },
-  { id: "tarot", title: "Tarot", icon: "tarot", fill: "tarot", badge: "Soon" },
   { id: "sky", title: "Sky", icon: "sky", fill: "sky" },
 ];
 
 function buildTabs() {
   // Phone: the system tab bar along the bottom.
   $("tabBar").innerHTML = TABS.map((t) =>
-    `<a href="${t.href || "#" + t.id}" data-tab="${t.id}"><span class="ic"><span class="line">${icon(t.icon)}</span><span class="fill">${icon(t.fill)}</span>` +
-    `${t.badge ? `<span class="badge" aria-hidden="true">${t.badge}</span>` : ""}</span>` +
-    `<span>${t.title}</span>${t.badge ? `<span class="sr-only">, coming soon</span>` : ""}</a>`).join("");
+    `<a href="${t.href || "#" + t.id}" data-tab="${t.id}"><span class="ic"><span class="line">${icon(t.icon)}</span><span class="fill">${icon(t.fill)}</span></span>` +
+    `<span>${t.title}</span></a>`).join("");
   // iPad and wider: the floating pill, with the sidebar button first.
   $("topTabs").innerHTML =
     `<button type="button" id="sidebarOpen" aria-label="Show Sidebar" aria-controls="sidebar" aria-expanded="false">${icon("sidebar")}</button>` +
-    TABS.map((t) => `<a href="${t.href || "#" + t.id}" data-tab="${t.id}">${t.title}${t.badge ? `<span class="badge" aria-hidden="true">${t.badge}</span><span class="sr-only">, coming soon</span>` : ""}</a>`).join("");
+    TABS.map((t) => `<a href="${t.href || "#" + t.id}" data-tab="${t.id}">${t.title}</a>`).join("");
   $("sideTabs").innerHTML = TABS.map((t) =>
-    `<a href="${t.href || "#" + t.id}" data-tab="${t.id}">${icon(t.icon)}<span>${t.title}</span>${t.badge ? `<span class="badge" aria-hidden="true">${t.badge}</span><span class="sr-only">, coming soon</span>` : ""}</a>`).join("");
+    `<a href="${t.href || "#" + t.id}" data-tab="${t.id}">${icon(t.icon)}<span>${t.title}</span></a>`).join("");
   $("sidebarClose").innerHTML = icon("sidebar");
   const setSidebar = (open) => {
     document.body.classList.toggle("sidebar-open", open);
@@ -152,8 +149,6 @@ function navBar(r) {
     lead.push(feedback);
     title = "The Twelve";
     trail.push(`<a class="metal-button prints" href="/prints/">Prints</a>`);
-  } else if (r.tab === "tarot") {
-    title = "Tarot";
   } else if (r.tab === "sky") {
     lead.push(feedback);
     title = "Sky Navigator";
@@ -189,7 +184,6 @@ function show(r) {
   if (screen === "whole") renderWhole();
   if (screen === "areas") renderAreas();
   if (screen === "area") renderArea(r.page);
-  if (screen === "tarot") startDeck(); else stopDeck();
   if (screen === "sky") sky?.show(); else sky?.hide();
   window.scrollTo(0, r.page ? 0 : (scrollMemory[routeKey(r)] ?? 0));
   if (linkedSign) openSheet({ kind: "sign", index: linkedSign.index });
@@ -929,64 +923,6 @@ $("signGrid").addEventListener("click", (e) => {
   if (b) openSheet({ kind: "sign", index: Number(b.dataset.sign) });
 });
 
-// ---------------------------------------------------------------- Tarot (Coming Soon)
-
-function ribbon(size) { return `<span class="ribbon" style="--ribbon-size:${size}px" aria-hidden="true">Coming Soon!</span>`; }
-
-function renderTarot() {
-  // TarotView.cardOfTheDay: the deck in order, one card per local day.
-  const card = TAROT[readerDay() % TAROT.length];
-  const tint = card.tint === "planet" ? "var(--brass)" : `var(--el-${card.tint})`;
-  $("tarotBody").innerHTML =
-    `<div class="soon-head"><h2>Full Tarot Is on Its Way</h2>` +
-    `<p>Draw your own cards, keep the ones that matter, and read meanings written against your actual chart, not just the card. Below: today's card, and a first look at the rest of the deck.</p></div>` +
-    `<div class="stack gap-10" style="align-items:center"><div class="preview-card" style="width:220px">` +
-    `<div class="clip"><div class="art tarot-face" style="--tint:${tint}" aria-hidden="true"><span class="g glyph">${card.glyph}</span><span class="r">${card.roman}</span></div></div>` +
-    `<div class="frame"></div>${ribbon(34)}</div>` +
-    `<div class="tarot-name"><span class="n">${card.name}</span><span class="k">${card.keynote}</span></div>` +
-    `<p class="sr-only">Today's card, ${card.name}: ${card.keynote}. Its art is still being made.</p></div>` +
-    `<div class="button-plate" style="align-items:center;text-align:center">` +
-    `<span class="metal-button inert" aria-hidden="true">${icon("shuffle")}<span>Ask Again</span></span>` +
-    `<p>Drawing again arrives with full Tarot. Until then, this is how it will look.</p></div>` +
-    `<div class="deck-head"><h3>The Rest of the Deck</h3><p>All twenty-two Major Arcana, made in the same batik style as the rest of Astrolabe — still face-down while the art finishes.</p>` +
-    `<div class="deck" role="img" aria-label="A fan of face-down cards, standing in for the rest of the deck, still to come.">` +
-    [0, 1, 2, 3, 4].map((i) => `<img src="/app/art/card-back.jpg" alt="" data-card="${i}" width="80" height="120">`).join("") + `</div></div>`;
-  layDeck();
-}
-
-// ShufflingDeckFan: five backs fanned 5° apart, one lifted and slipped back
-// into a new place every couple of seconds. Still under reduced motion.
-let deckOrder = [0, 1, 2, 3, 4];
-let deckTimer = 0;
-function layDeck(pulled = null, lift = 0, tilt = 0) {
-  document.querySelectorAll(".deck img").forEach((img) => {
-    const id = Number(img.dataset.card);
-    const slot = deckOrder.indexOf(id);
-    const x = (slot - 2) * 46 - 40;
-    const up = id === pulled;
-    img.style.transform = `translateX(${x}px) translateY(${up ? -lift : 0}px) rotate(${up ? tilt : (slot - 2) * 5}deg) scale(${up ? 1.1 : 1})`;
-    img.style.zIndex = up ? 100 : slot;
-  });
-}
-function startDeck() {
-  stopDeck();
-  if (reduceMotion()) return;
-  const step = () => {
-    deckTimer = setTimeout(() => {
-      const pick = deckOrder[Math.floor(Math.random() * 5)];
-      layDeck(pick, 20 + Math.random() * 22, -12 + Math.random() * 24);
-      deckTimer = setTimeout(() => {
-        deckOrder = deckOrder.filter((x) => x !== pick);
-        deckOrder.splice(Math.floor(Math.random() * 5), 0, pick);
-        layDeck(pick, 24, 0);
-        deckTimer = setTimeout(() => { layDeck(); step(); }, 500);
-      }, 300);
-    }, 1400 + Math.random() * 1600);
-  };
-  step();
-}
-function stopDeck() { clearTimeout(deckTimer); }
-
 // ---------------------------------------------------------------- Sky
 
 // The Sky Navigator lives in sky.js: the dial, the stars actually there, and
@@ -1491,7 +1427,6 @@ $("deletePerson").addEventListener("click", () => {
 fillIcons();
 buildTabs();
 renderSigns();
-renderTarot();
 renderSky();
 boot();
 show(parseRoute());

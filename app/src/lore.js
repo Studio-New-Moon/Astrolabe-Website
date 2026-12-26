@@ -11,7 +11,7 @@
 // change it here in the same breath:
 //   Zodiac.swift (signs), LifeArea.swift (areas, rulers), HouseDetail.swift
 //   (house titles, covers, essences), Aspects.swift (aspect kinds), Points.swift
-//   (points), Guidance.swift (retrograde note), TarotCard.swift (the deck),
+//   (points), Guidance.swift (retrograde note),
 //   SignGuidance.swift (each sign's portrait and shadow, both free in the app).
 
 export const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
@@ -136,35 +136,6 @@ export function matchAspect(a, b) {
   }
   return null;
 }
-
-// MajorArcana, for the Coming Soon card. Only names, numerals, keynotes and
-// what each card corresponds to: the meanings stay in the app until Tarot
-// launches.
-const EL = { fire: "🜂", earth: "🜃", air: "🜁", water: "🜄" };
-export const TAROT = [
-  ["0", "The Fool", "The Uncommitted Step", EL.air, "air"],
-  ["I", "The Magician", "What Is Already on the Table", "☿", "planet"],
-  ["II", "The High Priestess", "What Hasn't Been Said Yet", "☽", "planet"],
-  ["III", "The Empress", "What Grows Without Forcing", "♀", "planet"],
-  ["IV", "The Emperor", "The Structure That Holds", "♈︎", "fire"],
-  ["V", "The Hierophant", "The Method Already Proven", "♉︎", "earth"],
-  ["VI", "The Lovers", "The Choice Between Two Real Things", "♊︎", "air"],
-  ["VII", "The Chariot", "Two Forces, One Direction", "♋︎", "water"],
-  ["VIII", "Strength", "The Quiet Kind of Force", "♌︎", "fire"],
-  ["IX", "The Hermit", "The Light You Carry Alone", "♍︎", "earth"],
-  ["X", "Wheel of Fortune", "What Turns Without Asking", "♃", "planet"],
-  ["XI", "Justice", "The Balance Already Struck", "♎︎", "air"],
-  ["XII", "The Hanged Man", "The View From Upside Down", EL.water, "water"],
-  ["XIII", "Death", "The End That Clears the Ground", "♏︎", "water"],
-  ["XIV", "Temperance", "The Mix That Actually Works", "♐︎", "fire"],
-  ["XV", "The Devil", "The Chain You Could Take Off", "♑︎", "earth"],
-  ["XVI", "The Tower", "The Fast Correction", "♂", "planet"],
-  ["XVII", "The Star", "What's Left After the Fall", "♒︎", "air"],
-  ["XVIII", "The Moon", "What Looks Different by Night", "♓︎", "water"],
-  ["XIX", "The Sun", "What Needs No Translation", "☉", "planet"],
-  ["XX", "Judgement", "The Account Called In", EL.fire, "fire"],
-  ["XXI", "The World", "The Thing Actually Finished", "♄", "planet"],
-].map(([roman, name, keynote, glyph, tint]) => ({ roman, name, keynote, glyph, tint }));
 
 export const SIGN_READINGS = {
   "Aries": {
