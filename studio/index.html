@@ -41,6 +41,9 @@
   .warn{ color: var(--resist); font-size: 13px; margin: 4px 0 0; }
   .row{ display: flex; flex-wrap: wrap; gap: 8px; }
   .row > *{ flex: 1 1 200px; min-width: 0; }
+  .edges{ position: relative; }
+  .edges img{ display: block; }
+  .edges .edge{ position: absolute; top: 0; bottom: 0; background: rgba(215,30,30,0.45); }
 </style>
 </head>
 <body class="page">
@@ -77,7 +80,8 @@
 </main>
 <script type="module">
   import { BROKER, longDay } from "/account/src/posters.js";
-  import { TEXTILE_FILES, textileBlob } from "/studio/src/textiles.js";
+  import { POSTER, PRINT, canvasBlob, drawMiddle, isShape, middle } from "/account/src/shape.js";
+  import { textileBlob, textilesFor } from "/studio/src/textiles.js";
 
   const KEY = "astrolabe.studioKey";
   const $ = (id) => document.getElementById(id);
@@ -166,31 +170,48 @@
     const canvas = document.createElement("canvas");
     canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext("2d");
-    const boxW = Math.round(w * 0.4), boxH = Math.round(boxW * 3 / 4);
-    const scale = Math.min(boxW / bitmap.width, boxH / bitmap.height);
-    const cw = Math.round(bitmap.width * scale), ch = Math.round(bitmap.height * scale);
+    const cw = Math.round(w * 0.4), ch = Math.round(cw * 3 / 4);
     ctx.imageSmoothingQuality = "high";
-    for (const c of [0.2, 0.8]) ctx.drawImage(bitmap, Math.round(w * c - cw / 2), Math.round((h - ch) / 2), cw, ch);
+    for (const c of [0.2, 0.8]) ctx.drawImage(bitmap, ...middle(bitmap, PRINT), Math.round(w * c - cw / 2), Math.round((h - ch) / 2), cw, ch);
     return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("canvas"))), "image/png"));
   }
-  async function makeMugFiles(p, source) {
+  // A scene of the mug's own instead: one picture, wide enough to go all the
+  // way round and as tall as the print area. The two sizes differ by under
+  // 1%, which is cut off, never stretched.
+  const MUG_SCENE = 2362 / 1134;
+  const sceneBlob = (bitmap, [w, h]) => canvasBlob(drawMiddle(bitmap, w / h, h), "image/png");
+  async function makeMugFiles(p, source, scene = false) {
     const bitmap = await createImageBitmap(source);
+    if (scene && !isShape(bitmap, MUG_SCENE)) throw new Error(`it's ${bitmap.width}×${bitmap.height}, and a mug scene is 2516×1217`);
+    if (scene && bitmap.height < 1134) throw new Error(`it's only ${bitmap.height} pixels tall, and a mug needs 1134 or more, ideally 1217`);
     for (const [size, dims] of Object.entries(MUG_SIZES)) {
-      const res = await api(`/studio/mug?poster=${p.id}&size=${size}`, { method: "PUT", headers: { "Content-Type": "image/png" }, body: await mugBlob(bitmap, dims) });
+      const res = await api(`/studio/mug?poster=${p.id}&size=${size}${scene ? "&scene=1" : ""}`, { method: "PUT", headers: { "Content-Type": "image/png" }, body: await (scene ? sceneBlob : mugBlob)(bitmap, dims) });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "The mug file didn't upload.");
       Object.assign(p, body.poster);
     }
   }
 
-  // The tapestries', blankets' and woven throw's own print files, one after
-  // another: each is drawn large, and five at once is too much for a laptop.
-  const TEXTILES = Object.keys(TEXTILE_FILES);
-  const textilesReady = (p) => TEXTILES.every((t) => (p.textilesReady ?? []).includes(t));
+  // Prints and Gelato's products are 4:3, so a wider poster needs its middle
+  // cut out for them.
+  async function makePrintFile(p, source) {
+    const bitmap = await createImageBitmap(source);
+    if (isShape(bitmap, PRINT)) return;
+    const res = await api(`/studio/print?poster=${p.id}`, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: await canvasBlob(drawMiddle(bitmap, PRINT, bitmap.height), "image/jpeg", 0.95) });
+    bitmap.close();
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error ?? "The print file didn't upload.");
+    Object.assign(p, body.poster);
+  }
+
+  // The tapestry's, blankets' and woven throw's own print files, one after
+  // another: each is drawn large, and all at once is too much for a laptop.
+  const textilesReady = (p) => textilesFor(p.final).every((t) => (p.textilesReady ?? []).includes(t));
   async function makeTextileFiles(p, source, progress = () => {}) {
     const bitmap = await createImageBitmap(source);
-    for (const [i, item] of TEXTILES.entries()) {
-      progress(`Making the tapestry and blanket files (${i + 1} of ${TEXTILES.length})…`);
+    const items = textilesFor(bitmap);
+    for (const [i, item] of items.entries()) {
+      progress(`Making the tapestry and blanket files (${i + 1} of ${items.length})…`);
       const res = await api(`/studio/textile?poster=${p.id}&item=${item}`, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: await textileBlob(item, bitmap) });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "A textile file didn't upload.");
@@ -198,6 +219,15 @@
     }
     bitmap.close();
     if (!textilesReady(p)) throw new Error("not all of them were kept");
+  }
+
+  // The artwork with the strips prints leave out shaded, to check that
+  // nothing but background is in them.
+  function withEdges(p, img) {
+    if (!isShape(p.final, POSTER)) return img;
+    const strip = `${(middle(p.final, PRINT)[0] / p.final.width) * 100}%`;
+    const side = (where) => { const s = el("span", { className: "edge", title: "Prints and blankets leave this out" }); s.style.width = strip; s.style[where] = "0"; return s; };
+    return el("div", { className: "edges" }, img, side("left"), side("right"));
   }
 
   async function renderDetail() {
@@ -248,9 +278,11 @@
         if (!res.ok) { complain(body.error ?? "Upload failed."); }
         else {
           Object.assign(p, body.poster);
-          upload.textContent = "Making the mug files…";
           let mugNote = "";
-          try { await makeMugFiles(p, f); } catch (e) { mugNote = ` The mug files didn't save (${e.message}); use "Make the mug files" below.`; }
+          upload.textContent = "Making the print file…";
+          try { await makePrintFile(p, f); } catch (e) { mugNote += ` The print file didn't save (${e.message}); use "Make the print file" below, or it can't be printed.`; }
+          upload.textContent = "Making the mug files…";
+          try { await makeMugFiles(p, f); } catch (e) { mugNote += ` The mug files didn't save (${e.message}); use "Make the mug files" below.`; }
           try { await makeTextileFiles(p, f, (m) => { upload.textContent = m; }); } catch (e) { mugNote += ` The tapestry and blanket files didn't save (${e.message}); use "Make the tapestry and blanket files" below.`; }
           tell((body.warnings.length ? "Uploaded, with warnings below." : "Uploaded. Send it as a proof when you're happy with it.") + mugNote);
           await renderDetail();
@@ -261,6 +293,35 @@
       upload.disabled = false; upload.textContent = p.final ? "Replace the artwork" : "Upload the artwork";
     });
     warnings.id = "warnings";
+
+    const print = el("button", { className: "plain quiet-button", type: "button", hidden: !p.final || p.printReady !== false }, "Make the print file");
+    print.addEventListener("click", async () => {
+      print.disabled = true; print.textContent = "Making the print file…";
+      try {
+        const res = await api(`/studio/file?poster=${p.id}&which=final`);
+        if (!res.ok) throw new Error("couldn't read the artwork");
+        await makePrintFile(p, await res.blob());
+        tell("Print file made. This poster can now be printed.");
+        return renderDetail();
+      } catch (e) { if (e.message !== "unauthorized") complain(`The print file didn't save: ${e.message}`); }
+      print.disabled = false; print.textContent = "Make the print file";
+    });
+
+    // A mug's own scene, in place of the picture twice.
+    const sceneFile = el("input", { type: "file", accept: "image/png,image/jpeg", id: "mugScene", disabled: !p.final });
+    const scene = el("button", { className: "plain quiet-button", type: "button", disabled: !p.final }, p.mugScene ? "Replace the mug scene" : "Use this scene on mugs");
+    scene.addEventListener("click", async () => {
+      const f = sceneFile.files[0];
+      if (!f) return complain("Choose a PNG or JPEG of the mug scene first.");
+      const label = scene.textContent;
+      scene.disabled = true; scene.textContent = "Making the mug files…";
+      try {
+        await makeMugFiles(p, f, true);
+        tell("Mugs of this poster now carry the wide scene.");
+        return renderDetail();
+      } catch (e) { if (e.message !== "unauthorized") complain(`The mug scene wasn't used: ${e.message}.`); }
+      scene.disabled = false; scene.textContent = label;
+    });
 
     // Artwork uploaded before mugs were sold has no mug files yet.
     const mugs = el("button", { className: "plain quiet-button", type: "button", hidden: !p.final || p.mugReady }, "Make the mug files");
@@ -313,11 +374,14 @@
       el("span", { className: "plate-label" }, "Artwork"),
       images,
       el("div", { className: "row" }, redraft),
-      el("div", { className: "field" }, el("label", { htmlFor: "upload" }, "Finished artwork: landscape 4:3, ideally 6000×4500 PNG"), file),
+      el("div", { className: "field" }, el("label", { htmlFor: "upload" }, "Finished artwork: 36 × 26 shape, ideally 6300×4550 PNG. Keep the outer 2% at the left and right plain background: prints and blankets leave it out."), file),
       warnings,
       upload,
+      print,
       mugs,
       textiles,
+      el("div", { className: "field" }, el("label", { htmlFor: "mugScene" }, `Mug scene: one wide, full-height picture that wraps the mug, ideally 2516×1217. ${p.mugScene ? "In use now." : "Without one, a mug shows the poster twice."} Upload it again after replacing the artwork.`), sceneFile),
+      el("div", { className: "row" }, scene),
       el("div", { className: "field" }, el("label", { htmlFor: "note" }, "Note to the customer"), note),
       send);
     if (p.status === "approved") work.append(el("p", { className: "note" }, "The customer has approved this one. Uploading a new file now changes what they download and print."));
@@ -325,7 +389,7 @@
     box.replaceChildren(head, placements, work);
 
     if (p.hasDraft) imageFor(p.id, "draft").then((u) => { if (u) { draftFig.prepend(el("img", { src: u, alt: "FLUX draft" })); draftFig.querySelector("figcaption").textContent = "FLUX draft, a starting point only"; } }).catch(() => {});
-    if (p.final) imageFor(p.id, "final").then((u) => { if (u) finalFig.prepend(el("img", { src: u, alt: "Your artwork" })); }).catch(() => {});
+    if (p.final) imageFor(p.id, "final").then((u) => { if (u) finalFig.prepend(withEdges(p, el("img", { src: u, alt: "Your artwork" }))); }).catch(() => {});
   }
 
   async function load() {

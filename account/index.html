@@ -34,7 +34,7 @@
   .poster + .poster{ margin-top: 18px; }
   .poster .status{ font-size: 15px; color: var(--ink); margin: 0; }
   .poster .art{
-    display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain;
+    display: block; width: 100%; height: auto; min-height: 120px;
     border-radius: 11px; border: 1px solid rgba(176,140,63,0.22); background: var(--panel);
   }
   .poster .quote{ border-left: 2px solid rgba(176,140,63,0.4); padding-left: 10px; margin: 0; color: var(--muted); font-size: 14px; white-space: pre-wrap; }
@@ -95,6 +95,7 @@
 </main>
 <script type="module">
   import { BROKER, call, clearPass, longDay, money, readPass, writePass } from "/account/src/posters.js";
+  import { PRINT, canvasBlob, drawMiddle, isShape } from "/account/src/shape.js";
 
   const $ = (id) => document.getElementById(id);
   const said = $("said"), problem = $("problem"), list = $("posters");
@@ -221,6 +222,18 @@
       return form;
     }
     const sizes = data.prints;
+    // What the previews show: the middle a print uses, never squeezed.
+    let previewSrc = "";
+    let wide = false;
+    async function makePreview() {
+      const art = { width: artImg.naturalWidth, height: artImg.naturalHeight };
+      if (!art.width) return;
+      wide = !isShape(art, PRINT);
+      if (!wide) { previewSrc = artImg.src; return; }
+      const bitmap = await createImageBitmap(artImg);
+      previewSrc = URL.createObjectURL(await canvasBlob(drawMiddle(bitmap, PRINT, Math.min(1200, art.height)), "image/jpeg", 0.9));
+      bitmap.close();
+    }
     // A mug prints from its own file, made in the studio with the artwork;
     // until it exists the mug isn't offered for this poster. Each size of
     // tapestry and blanket has its own file too.
@@ -229,11 +242,13 @@
       const variants = g.variants.filter((v) => ready.includes(v.variant));
       return { ...g, variants, options: { size: g.options.size.filter((s) => variants.some((v) => v.options.size === s.key)) } };
     });
-    const goods = [...(data.products || []).filter((g) => g.id !== "mug" || p.mugReady), ...textiles].filter((g) => g.variants?.length);
+    // Paper prints and the rest need the 4:3 middle of a wider poster.
+    const printable = p.printReady !== false;
+    const goods = [...(data.products || []).filter((g) => (g.id === "mug" ? p.mugReady : printable)), ...textiles].filter((g) => g.variants?.length);
     const TITLES = { size: "Size", color: "Colour", frame: "Frame" };
 
     const product = el("select", { id: `product-${p.id}` },
-      el("option", { value: "paper" }, "Paper print"),
+      ...(printable ? [el("option", { value: "paper" }, "Paper print")] : []),
       ...goods.map((g) => el("option", { value: g.id }, g.name)));
     const size = el("select", { id: `size-${p.id}` }, ...sizes.map((s, i) => el("option", { value: String(i) }, `${s.label}, ${s.dimensions}`)));
     const paper = el("select", { id: `paper-${p.id}` }, ...sizes[0].papers.map((x, i) => el("option", { value: String(i) }, x.paper)));
@@ -280,18 +295,22 @@
       goodsRows.hidden = isPaper;
       const c = chosen();
       total.textContent = c ? money(c.unitCents * Number(qty.value), "usd") : "";
-      detail.textContent = c?.detail ?? "";
-      buy.disabled = !c;
       const g = currentGoods();
-      const show = !!(g && window.ProductMockup && ProductMockup.has(g.id) && artImg.src);
+      const scene = g?.id === "mug" && p.mugScene;
+      const trimmed = wide && !scene && g?.id !== "tapestry";
+      detail.textContent = [scene ? "Your poster as one wide scene that wraps around the mug." : c?.detail,
+        trimmed && "This is slightly narrower than your poster, so a thin strip of background at each side isn't shown."].filter(Boolean).map((t) => (trimmed && !t.endsWith(".") ? `${t}.` : t)).join(" ");
+      buy.disabled = !c;
+      const show = !!(g && !scene && window.ProductMockup && ProductMockup.has(g.id) && previewSrc);
       mock.hidden = !show;
       mockNote.hidden = !show;
-      if (show) ProductMockup.render(mock, g.id, goodsOptions(), artImg.src, `Your poster on a ${g.noun || g.name.toLowerCase()}`);
+      if (show) ProductMockup.render(mock, g.id, goodsOptions(), previewSrc, `Your poster on a ${g.noun || g.name.toLowerCase()}`);
     }
 
     product.addEventListener("change", () => { buildGoods(); refresh(); });
     [size, paper, qty].forEach((s) => s.addEventListener("change", refresh));
-    artImg.addEventListener("load", refresh);
+    artImg.addEventListener("load", () => makePreview().catch(() => {}).then(refresh));
+    if (artImg.complete) makePreview().catch(() => {}).then(() => refresh());
     const buy = el("button", { className: "buy metal-button wide", type: "submit" }, "Continue to checkout");
     form.append(
       el("div", { className: "row" }, el("label", { htmlFor: product.id }, "Printed on"), product),
@@ -300,6 +319,7 @@
       el("div", { className: "row" }, el("span", {}, "Total"), total),
       buy,
       el("p", { className: "note" }, "Made to order and shipped to you. Payment and your shipping address are taken on Stripe's own page."));
+    buildGoods();
     refresh();
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
