@@ -16,7 +16,18 @@ export const SHEET = { width: 900, height: 1200 };
 // inch Small, 192 Medium and 144 Large.
 export const PRINT_SCALE = 3.84;
 
-const FACES = { displayFont: "Cinzel, Georgia, serif", bodyFont: "Spectral, Georgia, serif" };
+/**
+ * The app's four type sets, as a print has them. On screen three of them use
+ * faces a device may or may not have (Didot, Copperplate, New York), so a print
+ * uses the nearest face the site can load itself: a customer on any device gets
+ * the lettering they chose. The page's font link must carry every one of these.
+ */
+export const PRINT_FONTS = [
+  { id: "engraved", name: "Engraved", display: "Cinzel", body: "Spectral" },
+  { id: "celestialEditorial", name: "Celestial Editorial", display: "Bodoni Moda", body: "Marcellus" },
+  { id: "ancientInstrument", name: "Ancient Instrument", display: "Cormorant SC", body: "EB Garamond" },
+  { id: "nativeSky", name: "Native Sky", display: "Source Serif 4", body: "Inter" },
+];
 
 /**
  * How much smaller to draw the sheet for a canvas `inches` wide. About an inch
@@ -81,7 +92,7 @@ function fitFont(ctx, text, font, size, max, floor) {
  *
  * `chart` is what `drawInstrument` takes; `look` is `resolve().instrument`
  * from the Appearance panel. `title`, `subtitle` and `footer` are optional
- * lines, and an empty one leaves no gap.
+ * lines, and an empty one leaves no gap. `fontSet` is one of PRINT_FONTS' ids.
  *
  * `height` is the grid's, when the piece isn't 3:4. `pixels` is the file's
  * exact size where a printer asks for a little more than the piece itself; the
@@ -89,16 +100,18 @@ function fitFont(ctx, text, font, size, max, floor) {
  * letters in the darker colour, because pale ink doesn't show there.
  */
 export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle = "", footer = "", scale = PRINT_SCALE, inset = 1,
-  height: H = SHEET.height, pixels = null, clear = false, alone = false } = {}) {
+  height: H = SHEET.height, pixels = null, clear = false, alone = false, fontSet = PRINT_FONTS[0].id } = {}) {
   const W = SHEET.width;
   if (alone) title = subtitle = footer = "";
   // Lettering is always the site's own faces, so a sheet never depends on what
   // a customer's device happens to have.
+  const type = PRINT_FONTS.find((f) => f.id === fontSet) ?? PRINT_FONTS[0];
+  const display = `"${type.display}", Georgia, serif`, body = `"${type.body}", Georgia, serif`;
   await Promise.all([
-    document.fonts.load("600 40px Cinzel", title || "A"),
-    document.fonts.load("400 20px Spectral", subtitle || "A"),
-    ...["500", "600", "700"].map((w) => document.fonts.load(`${w} 40px Cinzel`)),
-    document.fonts.load("600 20px Spectral"),
+    document.fonts.load(`600 40px "${type.display}"`, title || "A"),
+    document.fonts.load(`400 20px "${type.body}"`, subtitle || "A"),
+    ...["600", "700"].map((w) => document.fonts.load(`${w} 40px "${type.display}"`)),
+    document.fonts.load(`600 20px "${type.body}"`),
   ]);
 
   [canvas.width, canvas.height] = pixels ?? [Math.round(W * scale), Math.round(H * scale)];
@@ -123,7 +136,7 @@ export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle
   const size = 960, struck = 680;
   const lines = [title, subtitle, footer].filter(Boolean).length;
   const cy = lines ? 520 : H / 2;
-  const options = { ...look, ...FACES, keepStyleSize: true, numeralScale: 0.8, selectedHouse: null, selectedPlanet: null };
+  const options = { ...look, displayFont: display, bodyFont: body, keepStyleSize: true, numeralScale: 0.8, selectedHouse: null, selectedPlanet: null };
   // Most charts are drawn at full size. One that sticks out is drawn just
   // small enough to keep its clearance, and never moved off centre.
   const reach = reachOf(chart, options, struck);
@@ -140,14 +153,14 @@ export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle
   let y = 1040;
   if (title) {
     ctx.fillStyle = clear ? dark : pal.resist;
-    ctx.font = fitFont(ctx, title, (s) => `600 ${s}px Cinzel, Georgia, serif`, 44, W - 140, 18);
+    ctx.font = fitFont(ctx, title, (s) => `600 ${s}px ${display}`, 44, W - 140, 18);
     ctx.fillText(title, W / 2, y);
     y += 42;
   }
   for (const line of [subtitle, footer]) {
     if (!line) continue;
     ctx.fillStyle = clear ? dark : line === footer ? pal.brass : pal.muted;
-    ctx.font = fitFont(ctx, line, (s) => `400 ${s}px Spectral, Georgia, serif`, 22, W - 140, 12);
+    ctx.font = fitFont(ctx, line, (s) => `400 ${s}px ${body}`, 22, W - 140, 12);
     ctx.fillText(line, W / 2, y);
     y += 34;
   }

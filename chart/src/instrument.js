@@ -747,7 +747,9 @@ export function drawInstrument(canvas, chart, options = {}) {
 
     const ringWidth = g.size * 0.026;
     stroke(c, circlePath(centre.x, centre.y, r),
-      linear(even([m.spec, m.deep, m.lit, m.dark, "#E8C87A"]), centre.x - r, centre.y - r, centre.x + r, centre.y + r),
+      // The app ends this ramp in one brass tone whatever the metal, which left a
+      // gold patch on a silver ring; here each other metal ends in its own.
+      linear(even([m.spec, m.deep, m.lit, m.dark, m === METALS.brass ? "#E8C87A" : m.lit]), centre.x - r, centre.y - r, centre.x + r, centre.y + r),
       ringWidth);
 
     for (const ptr of pointers) drawStarJoint(c, ptr, centre, r, ringWidth);

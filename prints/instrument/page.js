@@ -8,7 +8,8 @@ import { listProfiles, selectedProfileId } from "/app/src/profiles.js";
 import { natalPositions } from "/app/src/positions.js";
 import { POINT_INFO, signAt } from "/app/src/lore.js";
 import { SCHEMES, METALS, resolve } from "/chart/src/appearance.js";
-import { drawPrintSheet, sheetBlob, canvasInset, prismLayout, isDark, PRINT_SCALE } from "/app/src/print-sheet.js";
+import { drawPrintSheet, sheetBlob, canvasInset, prismLayout, isDark, PRINT_SCALE, PRINT_FONTS } from "/app/src/print-sheet.js";
+import { prismScene } from "./prism-scene.js";
 import { BROKER, call, money } from "/account/src/posters.js";
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +29,9 @@ function problem(message) {
   $("problem").textContent = message;
   $("problem").hidden = !message;
 }
+
+/** What is picked in a row of pills. */
+const picked = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
 
 const option = (value, text) => Object.assign(document.createElement("option"), { value, textContent: text });
 
@@ -59,8 +63,9 @@ function sheetOptions() {
   const p = natalPositions(person);
   const sign = (longitude) => signAt(longitude).name;
   return {
-    look: resolve({ scheme: $("scheme").value, metal: $("metal").value, tarnished: $("tarnished").checked, fontSet: "engraved" }).instrument,
+    look: resolve({ scheme: $("scheme").value, metal: picked("metal"), tarnished: picked("finish") === "tarnished" }).instrument,
     lines: {
+      fontSet: picked("fontSet"),
       title: $("title").value.trim(),
       subtitle: $("showBirth").checked ? birthLine(person) : "",
       footer: $("showBig3").checked
@@ -75,11 +80,11 @@ let drawing = 0;
 async function drawPreview() {
   const mine = ++drawing;
   const { look, lines } = sheetOptions();
-  const next = document.createElement("canvas");
+  let next = document.createElement("canvas");
   try {
     const prism = prismChosen();
     // A prism's file is a hair larger than its block; the preview is the block.
-    await drawPrintSheet(next, chartOf(person), look, { ...lines, ...(prism ? { ...prismLayout(prism), pixels: null } : {}), scale: 1.2 });
+    await drawPrintSheet(next, chartOf(person), look, { ...lines, ...(prism ? { ...prismLayout(prism), pixels: null } : {}), scale: prism ? 1.6 : 1.2 });
   } catch (err) {
     console.error(err);
     problem("This browser can't draw the instrument. Please try a newer one.");
@@ -87,6 +92,12 @@ async function drawPreview() {
     return;
   }
   if (mine !== drawing) return;
+  const prism = prismChosen();
+  // Standing on a table, or the picture alone where the lettering can be read.
+  const scene = prism && prismView === "block"
+    ? prismScene(next, prism, Math.round(Math.min(560, $("sheet").parentNode.clientWidth) * Math.min(devicePixelRatio || 1, 2))) : null;
+  $("sheet").classList.toggle("scene", Boolean(scene));
+  if (scene) next = scene;
   const canvas = $("preview");
   canvas.width = next.width;
   canvas.height = next.height;
@@ -108,6 +119,7 @@ let product = "paper";
 let size = 0;
 let frame = null;
 let background = "full";
+let prismView = "block";
 
 const wall = () => catalogue.products.find((p) => p.id === product);
 
@@ -147,6 +159,7 @@ function refresh() {
   if (filled) filled.textContent = isDark(sheetOptions().look.palette.ground) ? "Dark" : "Light";
   for (const id of ["title", "showBirth", "showBig3"]) $(id).disabled = Boolean(alone);
   $("sheet").classList.toggle("prism", Boolean(prism));
+  $("views").hidden = !prism;
   document.querySelectorAll("#sizes .price").forEach((el, i) => { el.textContent = money(chosen(i).unitCents); });
   [...$("paper").options].forEach((o, i) => {
     const paper = catalogue.prints[size].papers[i];
@@ -158,7 +171,9 @@ function refresh() {
     ? "An example, for an invented person."
     : isPaper || p.options.frame
       ? "A preview. Colors on a screen are only a guide."
-      : `This picture goes on your ${p.noun}. Colors on a screen are only a guide.`;
+      : prism
+        ? "An illustration of your prism, not a photograph. Colors on a screen are only a guide."
+        : `This picture goes on your ${p.noun}. Colors on a screen are only a guide.`;
   $("total").textContent = money(chosen().unitCents * Number($("qty").value));
 }
 
@@ -263,16 +278,36 @@ window.addEventListener("pageshow", (e) => { if (e.persisted) restore(); });
 
 const look = resolve();
 SCHEMES.forEach((s) => $("scheme").append(option(s.id, s.name)));
-METALS.forEach((m) => $("metal").append(option(m.id, m.name)));
+const pill = (parent, name, value, checked, ...children) => {
+  const label = document.createElement("label");
+  const input = Object.assign(document.createElement("input"), { type: "radio", name, value, checked });
+  input.addEventListener("change", drawPreview);
+  label.append(input, ...children);
+  parent.append(label);
+  return label;
+};
+METALS.forEach((m) => {
+  const swatch = span("", "swatch");
+  swatch.style.background = `linear-gradient(135deg, ${m.dark}, ${m.base} 30%, ${m.spec} 48%, ${m.lit} 58%, ${m.mid} 80%, ${m.dark})`;
+  pill($("metals"), "metal", m.id, m.id === look.metal.id, swatch, span(m.name));
+});
+for (const [value, text] of [["polished", "Polished"], ["tarnished", "Tarnished"]]) {
+  pill($("finishes"), "finish", value, (value === "tarnished") === look.tarnished, span(text));
+}
+PRINT_FONTS.forEach((f, i) => {
+  pill($("fonts"), "fontSet", f.id, i === 0, span(f.name)).style.fontFamily = `"${f.display}", Georgia, serif`;
+});
+for (const [value, text] of [["block", "On a table"], ["flat", "Picture only"]]) {
+  pill($("views"), "prismView", value, value === prismView, span(text))
+    .querySelector("input").addEventListener("change", () => { prismView = value; drawPreview(); });
+}
 $("scheme").value = look.scheme.id;
-$("metal").value = look.metal.id;
-$("tarnished").checked = look.tarnished;
 everyone.forEach((p, i) => $("person").append(option(i, p.name)));
 $("person").value = everyone.indexOf(person);
 $("personRow").hidden = everyone.length < 2;
 $("person").addEventListener("change", () => choosePerson(everyone[Number($("person").value)]));
 $("title").addEventListener("input", drawPreview);
-for (const id of ["showBirth", "showBig3", "scheme", "metal", "tarnished"]) $(id).addEventListener("change", drawPreview);
+for (const id of ["showBirth", "showBig3", "scheme"]) $(id).addEventListener("change", drawPreview);
 $("scheme").addEventListener("change", () => { if (catalogue) refresh(); });
 choosePerson(person);
 
