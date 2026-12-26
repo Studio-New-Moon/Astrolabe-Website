@@ -144,7 +144,7 @@
       const late = p.status === "in_progress" || p.status === "changes_requested"
         ? Date.parse(p.dueBy) < Date.now() : false;
       const button = el("button", { type: "button" },
-        el("span", { className: "badge" }, (p.testMode ? "Test · " : "") + (LABELS[p.status] ?? p.status)),
+        el("span", { className: "badge" }, (p.testMode ? "Test · " : "") + (LABELS[p.status] ?? p.status) + (p.pair ? " · Pair" : "")),
         el("span", {}, p.email),
         el("span", { className: "due" + (late ? " late" : "") },
           p.status === "approved" ? `approved ${longDay(p.approvedAt)}` : `due ${longDay(p.dueBy)}${late ? " (late)" : ""}`));
@@ -230,6 +230,13 @@
     return el("div", { className: "edges" }, img, side("left"), side("right"));
   }
 
+  // How the people look: once for a single poster, once a side for a pair.
+  const looksOf = (side) => [
+    el("p", {}, `Women or men: ${side.figures ?? "Left to the artist"}`),
+    el("p", {}, `Skin tone for the people: ${side.skinTone ?? "Left to the artist"}`),
+    el("p", {}, `Features for the people: ${side.features ?? "Left to the artist"} (not in the draft)`),
+  ];
+
   async function renderDetail() {
     const box = $("detail");
     while (objectUrls.length) URL.revokeObjectURL(objectUrls.pop());
@@ -239,15 +246,19 @@
     const head = el("section", { className: "card" },
       el("span", { className: "plate-label" }, `${LABELS[p.status] ?? p.status}${p.testMode ? " · Stripe test mode" : ""}`),
       el("p", {}, `${p.email} · paid ${longDay(p.paidAt)} · due ${longDay(p.dueBy)}`),
-      el("p", {}, `Women or men: ${p.figures ?? "Left to the artist"}`),
-      el("p", {}, `Skin tone for the people: ${p.skinTone ?? "Left to the artist"}`),
-      el("p", {}, `Features for the people: ${p.features ?? "Left to the artist"} (not in the draft)`));
+      ...(p.pair ? [el("p", {}, `A poster for two. How they know each other: ${p.relationship}`)] : looksOf(p)));
     if (p.artistNotes) head.append(el("p", { className: "quote" }, `Notes for the artist: ${p.artistNotes}`));
     for (const m of p.messages) head.append(el("p", { className: "quote" }, `${longDay(m.at)}: ${m.text}`));
 
-    const placements = el("section", { className: "card" },
-      el("span", { className: "plate-label" }, "Placements"),
-      el("ul", { className: "placements" }, ...p.placements.map((l) => el("li", {}, l))));
+    const listCard = (title, lines, ...above) => el("section", { className: "card" },
+      el("span", { className: "plate-label" }, title), ...above,
+      el("ul", { className: "placements" }, ...lines.map((l) => el("li", {}, l))));
+    const placements = p.pair
+      ? [listCard("Where They Meet · the Middle", p.shared),
+        el("div", { className: "images" },
+          listCard("First Chart · the Left Side", p.placements, ...looksOf(p)),
+          listCard("Second Chart · the Right Side", p.second.placements, ...looksOf(p.second)))]
+      : [listCard("Placements", p.placements)];
 
     const draftFig = el("figure", {}, el("figcaption", {}, p.hasDraft ? "FLUX draft (loading…)" : (p.draftError ? `No draft: ${p.draftError}` : "No draft yet.")));
     const finalFig = el("figure", {}, el("figcaption", {}, p.final ? `Your artwork, ${p.final.width}×${p.final.height}` : "No artwork uploaded yet."));
@@ -386,7 +397,7 @@
       send);
     if (p.status === "approved") work.append(el("p", { className: "note" }, "The customer has approved this one. Uploading a new file now changes what they download and print."));
 
-    box.replaceChildren(head, placements, work);
+    box.replaceChildren(head, ...placements, work);
 
     if (p.hasDraft) imageFor(p.id, "draft").then((u) => { if (u) { draftFig.prepend(el("img", { src: u, alt: "FLUX draft" })); draftFig.querySelector("figcaption").textContent = "FLUX draft, a starting point only"; } }).catch(() => {});
     if (p.final) imageFor(p.id, "final").then((u) => { if (u) finalFig.prepend(withEdges(p, el("img", { src: u, alt: "Your artwork" }))); }).catch(() => {});

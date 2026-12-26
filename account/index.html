@@ -87,7 +87,7 @@
     <button class="plain quiet-button" type="button" id="forget">Sign out of this browser</button>
   </section>
 
-  <p class="note center">Want another? <a href="/poster/">Order a Custom Chart Poster</a>.</p>
+  <p class="note center">Want another? <a href="/poster/">Order a Custom Chart Poster</a>, or <a href="/poster/pair/">one for two people</a>.</p>
 
   <footer>
     <a href="/">Follow My Astrolabe</a> &middot; <a href="/support/">Support</a> &middot; <a href="/privacy/">Privacy Policy</a> &middot; Studio New Moon
@@ -149,12 +149,12 @@
 
   async function renderPoster(p, index) {
     const box = el("section", { className: "plate poster" });
-    box.append(el("span", { className: "plate-label" }, `Poster ${index + 1} · ordered ${longDay(p.paidAt)}`));
+    box.append(el("span", { className: "plate-label" }, `${p.pair ? "Pair poster" : "Poster"} ${index + 1} · ordered ${longDay(p.paidAt)}`));
     box.append(el("p", { className: "status" }, statusLine(p)));
 
     if (!p.hasArtwork) return box;
 
-    const img = el("img", { className: "art", alt: "Your Custom Chart Poster" });
+    const img = el("img", { className: "art", alt: p.pair ? "Your Custom Pair Chart Poster" : "Your Custom Chart Poster" });
     box.append(img);
     let blob = null;
     artworkBlob(p.id).then((b) => { blob = b; img.src = URL.createObjectURL(b); })
