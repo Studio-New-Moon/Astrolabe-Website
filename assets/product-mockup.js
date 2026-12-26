@@ -54,8 +54,9 @@
             photo: function (o) { return "tote-" + (o.color || "natural"); } },
     mug: {
       quad: function (o) {
-        // One of the two copies (make_mug_files.py), the one facing the
-        // camera; the other is on the far side.
+        // A poster's mug: one of the two copies the studio page lays out,
+        // the one facing the camera; the other is on the far side. Signs'
+        // mugs have a wide scene and pictures of their own on /prints/.
         return o.size === "15-oz"
           ? [[32.0, 25.87], [76.67, 26.07], [75.87, 66.93], [32.53, 66.47]]
           : [[30.73, 31.2], [70.93, 31.67], [70.47, 65.27], [31.2, 64.27]];

@@ -107,6 +107,11 @@
   .order .note{ text-align: center; margin-top: 10px; }
 
   figure.look{ margin: 0; }
+  .mug-view{
+    display: block; width: 100%; height: auto; max-height: 82vh; object-fit: contain;
+    background: #fff; border-radius: 11px; border: 1px solid rgba(176,140,63,0.22);
+  }
+  .mug-view[hidden]{ display: none; }
   /* The sheet the preview sits on. Its finish follows the paper chosen
      below, set by the script as data-paper: a raking sheen for the
      semi-glosses, a flatter, softer image for the mattes, warm off-white
@@ -208,6 +213,7 @@
       <span class="soon-band" id="sheetSoon" hidden>Coming Soon</span>
     </div>
     <div id="mockup" hidden></div>
+    <img id="mugView" class="mug-view" alt="" width="1200" height="1270" decoding="async" hidden>
     <figcaption id="paperCaption"><strong id="previewName">Aries</strong><span id="previewPaper"
     hidden> on <strong id="previewPaperName"></strong></span> &mdash; the
     image a print is made from, shown here at a fraction of its printed size.
@@ -217,6 +223,11 @@
     <figcaption id="mockupCaption" hidden><strong id="mockupName"></strong>
     &mdash; a preview on the print partner's own photo of the product, with the
     art where they place it. Colours on a screen are only a guide.</figcaption>
+    <figcaption id="mugCaption" hidden><strong id="mugName"></strong>
+    &mdash; one wide scene, made for the mug, wraps all the way round. The large
+    view is the front, opposite the handle; below it is what you see from each
+    side. Previews made from the print partner's own photo of the mug. Colours
+    on a screen are only a guide.</figcaption>
   </figure>
 
   <section class="card">
@@ -241,8 +252,9 @@
   to last. The price below changes with the paper you choose.</p>
 
   <p>Or on something other than paper: framed, on canvas, metal, or acrylic,
-  or on a T-shirt, sweatshirt, tote bag, or mug. On the last four you can
-  have the artwork with its cream border and title, or the artwork alone.</p>
+  or on a T-shirt, sweatshirt, tote bag, or mug. Shirts, sweatshirts, and
+  totes can have the artwork with its cream border and title, or the artwork
+  alone. A mug has a wide scene of its own that wraps all the way round.</p>
   </div>
   </section>
 
@@ -388,6 +400,9 @@
   var totalEl = document.getElementById("total");
   var mockupEl = document.getElementById("mockup");
   var paperCaptionEl = document.getElementById("paperCaption");
+  var mugViewEl = document.getElementById("mugView");
+  var mugCaptionEl = document.getElementById("mugCaption");
+  var mugNameEl = document.getElementById("mugName");
   var mockupCaptionEl = document.getElementById("mockupCaption");
   var mockupNameEl = document.getElementById("mockupName");
 
@@ -578,12 +593,24 @@
     var name = SIGN_NAMES[sign] || "";
     // An unfinished sign stays on the banded sheet, never on a product photo.
     var mock = !COMING_SOON[sign] && !!(product && window.ProductMockup && ProductMockup.has(product.id));
+    // A mug's scene goes all the way round, so no single photo shows it: its
+    // picture is drawn ahead of time, the front and both sides together
+    // (astrolabe-art-tools/mockup-mesh/mugviews.py).
+    var mug = mock && product.id === "mug";
     sheetEl.hidden = mock;
     paperCaptionEl.hidden = mock;
-    mockupEl.hidden = !mock;
-    mockupCaptionEl.hidden = !mock;
+    mockupEl.hidden = !mock || mug;
+    mockupCaptionEl.hidden = !mock || mug;
+    mugViewEl.hidden = !mug;
+    mugCaptionEl.hidden = !mug;
     if (!mock) return;
     var o = selectedOptions();
+    if (mug) {
+      mugNameEl.textContent = name + " on " + describe(product, o);
+      mugViewEl.src = "/assets/prints/mugs/" + sign + "-" + (o.size || "11-oz") + ".webp";
+      mugViewEl.alt = "Three views of the " + name + " mug: the front, and the scene from each side";
+      return;
+    }
     var art = borderChoice() === "none"
       ? "/assets/prints/" + sign + "-art.webp"
       : "/assets/prints/" + sign + ".jpg";
