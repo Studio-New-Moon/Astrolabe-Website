@@ -234,8 +234,8 @@
       previewSrc = URL.createObjectURL(await canvasBlob(drawMiddle(bitmap, PRINT, Math.min(1200, art.height)), "image/jpeg", 0.9));
       bitmap.close();
     }
-    // A mug prints from its own file, made in the studio with the artwork;
-    // until it exists the mug isn't offered for this poster. Each size of
+    // A mug and a canvas print from their own files, made in the studio with
+    // the artwork; until they exist neither is offered for this poster. Each size of
     // tapestry and blanket has its own file too.
     const ready = p.textilesReady || [];
     const textiles = (data.textiles || []).map((g) => {
@@ -244,7 +244,7 @@
     });
     // Paper prints and the rest need the 4:3 middle of a wider poster.
     const printable = p.printReady !== false;
-    const goods = [...(data.products || []).filter((g) => (g.id === "mug" ? p.mugReady : printable)), ...textiles].filter((g) => g.variants?.length);
+    const goods = [...(data.products || []).filter((g) => (g.id === "mug" ? p.mugReady : g.id === "canvas" ? p.canvasReady : printable)), ...textiles].filter((g) => g.variants?.length);
     const TITLES = { size: "Size", color: "Colour", frame: "Frame" };
 
     const product = el("select", { id: `product-${p.id}` },

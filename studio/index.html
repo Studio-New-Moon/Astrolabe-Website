@@ -82,6 +82,7 @@
   import { BROKER, longDay } from "/account/src/posters.js";
   import { POSTER, PRINT, canvasBlob, drawMiddle, isShape, middle } from "/account/src/shape.js";
   import { textileBlob, textilesFor } from "/studio/src/textiles.js";
+  import { CANVAS_FILES, canvasFileBlob } from "/studio/src/canvas.js";
 
   const KEY = "astrolabe.studioKey";
   const $ = (id) => document.getElementById(id);
@@ -204,6 +205,18 @@
     Object.assign(p, body.poster);
   }
 
+  // A canvas folds round its frame, so each size has a file of its own.
+  async function makeCanvasFiles(p, source) {
+    const bitmap = await createImageBitmap(source);
+    for (const item of Object.keys(CANVAS_FILES)) {
+      const res = await api(`/studio/canvas?poster=${p.id}&item=${item}`, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: await canvasFileBlob(item, bitmap) });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? "A canvas file didn't upload.");
+      Object.assign(p, body.poster);
+    }
+    bitmap.close();
+  }
+
   // The tapestry's, blankets' and woven throw's own print files, one after
   // another: each is drawn large, and all at once is too much for a laptop.
   const textilesReady = (p) => textilesFor(p.final).every((t) => (p.textilesReady ?? []).includes(t));
@@ -294,6 +307,8 @@
           try { await makePrintFile(p, f); } catch (e) { mugNote += ` The print file didn't save (${e.message}); use "Make the print file" below, or it can't be printed.`; }
           upload.textContent = "Making the mug files…";
           try { await makeMugFiles(p, f); } catch (e) { mugNote += ` The mug files didn't save (${e.message}); use "Make the mug files" below.`; }
+          upload.textContent = "Making the canvas files…";
+          try { await makeCanvasFiles(p, f); } catch (e) { mugNote += ` The canvas files didn't save (${e.message}); use "Make the canvas files" below.`; }
           try { await makeTextileFiles(p, f, (m) => { upload.textContent = m; }); } catch (e) { mugNote += ` The tapestry and blanket files didn't save (${e.message}); use "Make the tapestry and blanket files" below.`; }
           tell((body.warnings.length ? "Uploaded, with warnings below." : "Uploaded. Send it as a proof when you're happy with it.") + mugNote);
           await renderDetail();
@@ -348,6 +363,20 @@
       mugs.disabled = false; mugs.textContent = "Make the mug files";
     });
 
+    // The same for artwork uploaded before canvases had files of their own.
+    const canvases = el("button", { className: "plain quiet-button", type: "button", hidden: !p.final || p.canvasReady !== false }, "Make the canvas files");
+    canvases.addEventListener("click", async () => {
+      canvases.disabled = true; canvases.textContent = "Making the canvas files…";
+      try {
+        const res = await api(`/studio/file?poster=${p.id}&which=final`);
+        if (!res.ok) throw new Error("couldn't read the artwork");
+        await makeCanvasFiles(p, await res.blob());
+        tell("Canvas files made. This poster can now be ordered on canvas.");
+        return renderDetail();
+      } catch (e) { if (e.message !== "unauthorized") complain(`The canvas files didn't save: ${e.message}`); }
+      canvases.disabled = false; canvases.textContent = "Make the canvas files";
+    });
+
     // The same for artwork uploaded before tapestries and blankets.
     const textiles = el("button", { className: "plain quiet-button", type: "button", hidden: !p.final || textilesReady(p) }, "Make the tapestry and blanket files");
     textiles.addEventListener("click", async () => {
@@ -390,6 +419,7 @@
       upload,
       print,
       mugs,
+      canvases,
       textiles,
       el("div", { className: "field" }, el("label", { htmlFor: "mugScene" }, `Mug scene: one wide, full-height picture that wraps the mug, ideally 2516×1217. ${p.mugScene ? "In use now." : "Without one, a mug shows the poster twice."} Upload it again after replacing the artwork.`), sceneFile),
       el("div", { className: "row" }, scene),
