@@ -26,6 +26,24 @@ const FACES = { displayFont: "Cinzel, Georgia, serif", bodyFont: "Spectral, Geor
  */
 export const canvasInset = (inches) => (inches - 2) / inches;
 
+/**
+ * How an acrylic prism's picture is laid out, from its `sheet` in the order
+ * service's catalogue (src/prisms.js there): the same grid, 900 across, as
+ * tall as the block's shape makes it. A square block shows the instrument
+ * alone, since there is no room beneath it for lettering.
+ */
+export function prismLayout({ inches: [w, h], dpi, pixels, clear }) {
+  return { height: SHEET.width * h / w, scale: dpi * w / SHEET.width, pixels, clear, alone: w === h };
+}
+
+const lightness = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+};
+
+/** Whether a ground colour is a dark one. */
+export const isDark = (hex) => lightness(hex) < 128;
+
 /** Shrinks `text` until it fits `max`, and returns the size it settled on. */
 function fitFont(ctx, text, font, size, max, floor) {
   let s = size;
@@ -39,9 +57,16 @@ function fitFont(ctx, text, font, size, max, floor) {
  * `chart` is what `drawInstrument` takes; `look` is `resolve().instrument`
  * from the Appearance panel. `title`, `subtitle` and `footer` are optional
  * lines, and an empty one leaves no gap.
+ *
+ * `height` is the grid's, when the piece isn't 3:4. `pixels` is the file's
+ * exact size where a printer asks for a little more than the piece itself; the
+ * ground fills it. `clear` leaves the ground out, for clear acrylic, and
+ * letters in the darker colour, because pale ink doesn't show there.
  */
-export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle = "", footer = "", scale = PRINT_SCALE, inset = 1 } = {}) {
-  const { width: W, height: H } = SHEET;
+export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle = "", footer = "", scale = PRINT_SCALE, inset = 1,
+  height: H = SHEET.height, pixels = null, clear = false, alone = false } = {}) {
+  const W = SHEET.width;
+  if (alone) title = subtitle = footer = "";
   // Lettering is always the site's own faces, so a sheet never depends on what
   // a customer's device happens to have.
   await Promise.all([
@@ -51,14 +76,16 @@ export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle
     document.fonts.load("600 20px Spectral"),
   ]);
 
-  canvas.width = Math.round(W * scale);
-  canvas.height = Math.round(H * scale);
+  [canvas.width, canvas.height] = pixels ?? [Math.round(W * scale), Math.round(H * scale)];
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("This browser can't make a picture that large.");
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
   const pal = look.palette;
-  ctx.fillStyle = pal.ground;
-  ctx.fillRect(0, 0, W, H);
+  if (!clear) {
+    ctx.fillStyle = pal.ground;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  ctx.setTransform(scale, 0, 0, scale, (canvas.width - W * scale) / 2, (canvas.height - H * scale) / 2);
+  const dark = lightness(pal.ground) < lightness(pal.resist) ? pal.ground : pal.resist;
   // The ground still fills the sheet; only what is drawn on it draws in.
   ctx.translate(W / 2 * (1 - inset), H / 2 * (1 - inset));
   ctx.scale(inset, inset);
@@ -82,14 +109,14 @@ export async function drawPrintSheet(canvas, chart, look, { title = "", subtitle
   ctx.textBaseline = "alphabetic";
   let y = 1040;
   if (title) {
-    ctx.fillStyle = pal.resist;
+    ctx.fillStyle = clear ? dark : pal.resist;
     ctx.font = fitFont(ctx, title, (s) => `600 ${s}px Cinzel, Georgia, serif`, 44, W - 140, 18);
     ctx.fillText(title, W / 2, y);
     y += 42;
   }
   for (const line of [subtitle, footer]) {
     if (!line) continue;
-    ctx.fillStyle = line === footer ? pal.brass : pal.muted;
+    ctx.fillStyle = clear ? dark : line === footer ? pal.brass : pal.muted;
     ctx.font = fitFont(ctx, line, (s) => `400 ${s}px Spectral, Georgia, serif`, 22, W - 140, 12);
     ctx.fillText(line, W / 2, y);
     y += 34;

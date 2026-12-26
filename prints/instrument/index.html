@@ -12,12 +12,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Birth Chart Instrument Print — Follow My Astrolabe</title>
-<meta name="description" content="Your own birth chart as the brass instrument Follow My Astrolabe draws, printed on paper, framed, or on canvas, metal, or acrylic, and shipped to you.">
+<meta name="description" content="Your own birth chart as the brass instrument Follow My Astrolabe draws, printed on paper, framed, or on canvas, metal, or acrylic, or in a solid acrylic block for your desk, and shipped to you.">
 <!-- What a shared link shows: iMessage, Slack, Facebook, and the rest read these. -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Follow My Astrolabe">
 <meta property="og:title" content="Birth Chart Instrument Print — Follow My Astrolabe">
-<meta property="og:description" content="Your own birth chart as the brass instrument Follow My Astrolabe draws, printed on paper, framed, or on canvas, metal, or acrylic, and shipped to you.">
+<meta property="og:description" content="Your own birth chart as the brass instrument Follow My Astrolabe draws, printed on paper, framed, or on canvas, metal, or acrylic, or in a solid acrylic block for your desk, and shipped to you.">
 <meta property="og:url" content="https://www.followmyastrolabe.com/prints/instrument/">
 <link rel="canonical" href="https://www.followmyastrolabe.com/prints/instrument/">
 <meta property="og:image" content="https://www.followmyastrolabe.com/assets/share/instrument.jpg">
@@ -58,6 +58,9 @@
   .sheet[data-frame="white"]{ border-color: #f2efe8; }
   .sheet[data-frame="natural-wood"]{ border-color: #c9a273; }
   .sheet[data-frame="dark-wood"]{ border-color: #4a2f1e; }
+  /* A solid block of clear acrylic: a polished edge, and light along two sides. */
+  .sheet.prism{ max-width: 380px; border: 3px solid rgba(214,232,236,0.55); border-radius: 3px; box-shadow: 8px -6px 0 rgba(214,232,236,0.28), 0 10px 22px rgba(0,0,0,0.4); }
+  .sheet.prism canvas{ background: rgba(214,232,236,0.75); }
   figure.look figcaption{ color: var(--muted); font-size: 12px; margin-top: 10px; text-align: center; }
   .sizes{ display: grid; gap: 8px; }
   /* Built by the script from the live catalogue, so styled by position
@@ -166,6 +169,10 @@
     <fieldset id="frameSet" hidden>
       <legend class="plate-label">Frame</legend>
       <div class="choice" id="frames" role="radiogroup" aria-label="Frame"></div>
+    </fieldset>
+    <fieldset id="backgroundSet" hidden>
+      <legend class="plate-label">Background</legend>
+      <div class="choice" id="backgrounds" role="radiogroup" aria-label="Background"></div>
     </fieldset>
     <fieldset>
       <legend class="plate-label">Quantity</legend>
