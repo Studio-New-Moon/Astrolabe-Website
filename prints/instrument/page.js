@@ -88,7 +88,7 @@ let size = 0;
 let frame = null;
 let background = "clear";
 let prismView = "block";
-let center = "dark";   // the small circle, on a clear prism in a pale scheme
+let center = "pale";   // the small circle, on a clear prism in a pale scheme
 
 const wall = () => catalogue.products.find((p) => p.id === product);
 
@@ -197,7 +197,7 @@ function buildOrder() {
   for (const b of [...backgrounds].sort((x, y) => (y.key === "clear") - (x.key === "clear"))) {
     radio($("backgrounds"), "background", b.key === background, () => { background = b.key; redrawPrism(); }, span(b.label, `background-${b.key}`));
   }
-  for (const [value, text] of [["dark", "Dark"], ["pale", "Pale"]]) {
+  for (const [value, text] of [["pale", "Pale"], ["dark", "Dark"]]) {
     radio($("centers"), "center", value === center, () => { center = value; redrawPrism(); }, span(text));
   }
   buildSizes();
@@ -280,7 +280,8 @@ choosePerson(person);
 if (example) {
   $("addCard").hidden = false;
   $("kept").hidden = !asked.product;
-  $("caption").textContent = "An example, for an invented person.";
+  $("caption").textContent = "An example, for an invented person." + (prismChosen()?.clear && !isDark(sheetOptions().look.palette.ground)
+    ? " White doesn’t print on clear acrylic, so a pale circle may come out partly see-through. You can choose a dark one when you order." : "");
 } else {
   try {
     const res = await fetch(`${BROKER}/catalogue`);

@@ -204,6 +204,7 @@
   .prism-choices{ display:grid; gap:12px; margin-top:18px; }
   .prism-band.band:first-child{ padding-top:clamp(28px, 4vw, 40px); }
   .prism-words .plate{ margin-top:16px; }
+  .prism-choices p.note{ margin:0; font-size:13px; line-height:1.5; color:var(--muted); }
   .pick-pair{ display:flex; flex-wrap:wrap; gap:12px 28px; }
   .pick > span{ display:block; font-size:14px; color:var(--muted); margin-bottom:6px; }
   .choice{ display:flex; flex-wrap:wrap; gap:8px; }
@@ -375,6 +376,7 @@
             <div class="pick"><span id="pFinish">Finish</span><div class="choice" data-prism="finishes" role="radiogroup" aria-labelledby="pFinish"></div></div>
             <div class="pick"><span id="pBack">Background</span><div class="choice" data-prism="backgrounds" role="radiogroup" aria-labelledby="pBack"></div></div>
           </div>
+          <p class="note" data-prism="paleNote" hidden>Please note: white doesn’t print on clear acrylic, so a pale circle may come out partly see-through, and lighter or darker than it looks here. You can choose a dark circle on the order page.</p>
           <div class="pick"><span id="pFont">Lettering</span><div class="choice" data-prism="fonts" role="radiogroup" aria-labelledby="pFont"></div></div>
         </div>
         <div class="plate actions">

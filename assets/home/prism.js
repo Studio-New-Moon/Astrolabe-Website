@@ -18,7 +18,7 @@ export async function drawExample({ scheme = "brass", metal, finish, fontSet, ba
   const { instrument } = resolve({ scheme, metal, tarnished: finish === "tarnished" });
   const clear = background === "clear";
   const art = await drawPrintSheet(document.createElement("canvas"), chartOf(EXAMPLE), instrument, {
-    title: EXAMPLE.name, subtitle: birthLine(EXAMPLE), footer: signsLine(EXAMPLE), fontSet,
+    title: EXAMPLE.name, subtitle: birthLine(EXAMPLE), footer: signsLine(EXAMPLE), fontSet, paleCenter: true,
     ...prismLayout({ inches: INCHES, dpi: 0, pixels: null, clear }), scale: 1.6,
   });
   return prismScene(art, { inches: INCHES, clear }, width);
@@ -38,6 +38,9 @@ export function initPrism(section) {
   async function redraw() {
     const mine = ++drawing;
     const look = chosen();
+    // Pale ink on clear acrylic is the one thing the picture can't promise.
+    const pale = SCHEMES.some((s) => s.id === look.scheme && !isDark(s.ground));
+    if ($("paleNote")) $("paleNote").hidden = !(pale && look.background === "clear");
     const { fontSet, ...rest } = look;
     button.href = `/prints/instrument/?${new URLSearchParams({ product: "prism", ...rest, lettering: fontSet })}`;
     const width = Math.round(Math.min(620, canvas.parentNode.clientWidth) * Math.min(devicePixelRatio || 1, 2));
