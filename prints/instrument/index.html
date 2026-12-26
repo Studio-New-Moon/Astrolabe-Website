@@ -182,11 +182,7 @@
     <fieldset id="backgroundSet" hidden>
       <legend class="plate-label">Background</legend>
       <div class="choice" id="backgrounds" role="radiogroup" aria-label="Background"></div>
-    </fieldset>
-    <fieldset id="centerSet" hidden>
-      <legend class="plate-label">Center Circle</legend>
-      <div class="choice" id="centers" role="radiogroup" aria-label="Center circle" aria-describedby="centerNote"></div>
-      <p class="paper-detail" id="centerNote" hidden>Please note: white doesn’t print on clear acrylic, so a pale circle may come out partly see-through, and lighter or darker than it looks here. For the most solid circle, choose Dark.</p>
+      <p class="paper-detail" id="paleNote" hidden>Please note: white doesn’t print on clear acrylic, so the pale circle may come out partly see-through, and lighter or darker than it looks here.</p>
     </fieldset>
     <fieldset>
       <legend class="plate-label">Quantity</legend>
@@ -204,7 +200,9 @@
     <a href="/">Follow My Astrolabe</a> &middot; <a href="/support/">Support</a> &middot; <a href="/privacy/#instrument">Privacy Policy</a> &middot; Studio New Moon
   </footer>
 </main>
-<script type="module" src="/prints/instrument/page.js"></script>
+<!-- Browsers keep files ten minutes. Change ?v= whenever page.js and this page
+     change together, so nobody gets a new form with an old script. -->
+<script type="module" src="/prints/instrument/page.js?v=2"></script>
 <!-- Cloudflare Web Analytics: counts page views without cookies. Left off
      /order/thank-you/, whose URL carries a Stripe session id. -->
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "1b4ff25c9c9c4923b92ff0101dc01c16"}'></script>

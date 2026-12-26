@@ -18,7 +18,7 @@ export async function drawExample({ scheme = "brass", metal, finish, fontSet, ba
   const { instrument } = resolve({ scheme, metal, tarnished: finish === "tarnished" });
   const clear = background === "clear";
   const art = await drawPrintSheet(document.createElement("canvas"), chartOf(EXAMPLE), instrument, {
-    title: EXAMPLE.name, subtitle: birthLine(EXAMPLE), footer: signsLine(EXAMPLE), fontSet, paleCenter: true,
+    title: EXAMPLE.name, subtitle: birthLine(EXAMPLE), footer: signsLine(EXAMPLE), fontSet,
     ...prismLayout({ inches: INCHES, dpi: 0, pixels: null, clear }), scale: 1.6,
   });
   return prismScene(art, { inches: INCHES, clear }, width);

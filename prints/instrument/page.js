@@ -34,7 +34,6 @@ function sheetOptions() {
     look: resolve({ scheme: $("scheme").value, metal: picked("metal"), tarnished: picked("finish") === "tarnished" }).instrument,
     lines: {
       fontSet: picked("fontSet"),
-      paleCenter: center === "pale",
       title: $("title").value.trim(),
       subtitle: $("showBirth").checked ? birthLine(person) : "",
       footer: $("showBig3").checked ? signsLine(person) : "",
@@ -88,7 +87,6 @@ let size = 0;
 let frame = null;
 let background = "clear";
 let prismView = "block";
-let center = "pale";   // the small circle, on a clear prism in a pale scheme
 
 const wall = () => catalogue.products.find((p) => p.id === product);
 
@@ -128,9 +126,9 @@ function refresh() {
   // The filled background is the colour scheme's own, and two of those are pale.
   const filled = document.querySelector(".background-full");
   if (filled) filled.textContent = isDark(sheetOptions().look.palette.ground) ? "Dark" : "Light";
-  // Only a pale scheme on a clear block has a pale circle to offer.
-  $("centerSet").hidden = !(prism?.clear && !isDark(sheetOptions().look.palette.ground));
-  $("centerNote").hidden = center !== "pale";
+  // A pale scheme's circle is pale ink on clear acrylic.
+  const paleNote = $("paleNote");   // missing from a copy of the page saved before it
+  if (paleNote) paleNote.hidden = !(prism?.clear && !isDark(sheetOptions().look.palette.ground));
   for (const id of ["title", "showBirth", "showBig3"]) $(id).disabled = Boolean(alone);
   $("sheet").classList.toggle("prism", Boolean(prism));
   $("views").hidden = !prism;
@@ -196,9 +194,6 @@ function buildOrder() {
   const backgrounds = catalogue.products.find((p) => p.options.background)?.options.background ?? [];
   for (const b of [...backgrounds].sort((x, y) => (y.key === "clear") - (x.key === "clear"))) {
     radio($("backgrounds"), "background", b.key === background, () => { background = b.key; redrawPrism(); }, span(b.label, `background-${b.key}`));
-  }
-  for (const [value, text] of [["pale", "Pale"], ["dark", "Dark"]]) {
-    radio($("centers"), "center", value === center, () => { center = value; redrawPrism(); }, span(text));
   }
   buildSizes();
   catalogue.prints[0].papers.forEach((_, i) => $("paper").append(option(i, "")));
@@ -281,7 +276,7 @@ if (example) {
   $("addCard").hidden = false;
   $("kept").hidden = !asked.product;
   $("caption").textContent = "An example, for an invented person." + (prismChosen()?.clear && !isDark(sheetOptions().look.palette.ground)
-    ? " White doesn’t print on clear acrylic, so a pale circle may come out partly see-through. You can choose a dark one when you order." : "");
+    ? " White doesn’t print on clear acrylic, so the pale circle may come out partly see-through." : "");
 } else {
   try {
     const res = await fetch(`${BROKER}/catalogue`);

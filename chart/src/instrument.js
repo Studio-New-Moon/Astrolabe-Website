@@ -1046,16 +1046,8 @@ export function drawInstrument(canvas, chart, options = {}) {
     const sun = chart.bodies.find((b) => b.name === "sun");
     const r = g.hub;
     // Solid on clear acrylic: with no plate behind it, the rule and the horizon
-    // would show through the lettering. And dark there unless `paleHub` asks
-    // otherwise, because pale ink may not show: a scheme with a pale ground
-    // trades it with its dark ink.
-    const open = options.openPlate === true;
-    const light = (hex) => hexParts(hex).reduce((a, b) => a + b, 0);
-    const swap = open && options.paleHub !== true && light(pal.ground) > light(pal.resist);
-    const hub = swap
-      ? { fill: pal.resist, rising: m.lit, sign: pal.ground, sun: rgba(pal.ground, 0.75) }
-      : { fill: pal.ground, rising: pal.brass, sign: pal.resist, sun: pal.muted };
-    fill(c, circlePath(g.c.x, g.c.y, r), solid(rgba(hub.fill, open ? 1 : 0.96)));
+    // would show through the lettering.
+    fill(c, circlePath(g.c.x, g.c.y, r), solid(rgba(pal.ground, options.openPlate === true ? 1 : 0.96)));
     // strokeBorder: the 2pt line sits inside the circle's edge
     // A single stroked circle has no overlaps, so plain alpha is exact.
     c.save();
@@ -1065,11 +1057,11 @@ export function drawInstrument(canvas, chart, options = {}) {
 
     const signName = SIGNS[signIndex(asc)];
     const lines = [
-      { text: "RISING", font: `400 11px ${font.body}`, color: hub.rising, tracking: 1.6, size: 11, leading: 1.54 },
-      { text: `${SIGN_GLYPHS[signIndex(asc)]} ${signName}`, font: `700 ${g.size * 0.052}px ${font.display}`, color: hub.sign, size: g.size * 0.052, leading: 1.36 },
+      { text: "RISING", font: `400 11px ${font.body}`, color: pal.brass, tracking: 1.6, size: 11, leading: 1.54 },
+      { text: `${SIGN_GLYPHS[signIndex(asc)]} ${signName}`, font: `700 ${g.size * 0.052}px ${font.display}`, color: pal.resist, size: g.size * 0.052, leading: 1.36 },
       {
         text: `${Math.round(degreeWithinSign(asc))}° · Sun in ${sun ? SIGNS[signIndex(sun.longitude)] : ""}`,
-        font: `400 ${g.size * 0.026}px ${font.body}`, color: hub.sun, size: g.size * 0.026, leading: 1.54,
+        font: `400 ${g.size * 0.026}px ${font.body}`, color: pal.muted, size: g.size * 0.026, leading: 1.54,
       },
     ];
     // Line boxes at each font's own line height (Spectral's is tall), stacked
