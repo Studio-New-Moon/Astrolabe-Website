@@ -52,8 +52,8 @@ export function initPrism(section) {
 
   lookRows({ metals: $("metals"), finishes: $("finishes"), fonts: $("fonts") },
     { metal: "brass", finish: "polished", fontSet: "engraved" }, redraw);
-  for (const [value, text] of [["full", "Dark"], ["clear", "Clear"]]) {
-    pill($("backgrounds"), "background", value, value === "full", redraw, document.createTextNode(text));
+  for (const [value, text] of [["clear", "Clear"], ["full", "Dark"]]) {
+    pill($("backgrounds"), "background", value, value === "clear", redraw, document.createTextNode(text));
   }
   $("choices").hidden = false;
 }

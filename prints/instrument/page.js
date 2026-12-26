@@ -34,6 +34,7 @@ function sheetOptions() {
     look: resolve({ scheme: $("scheme").value, metal: picked("metal"), tarnished: picked("finish") === "tarnished" }).instrument,
     lines: {
       fontSet: picked("fontSet"),
+      paleCenter: center === "pale",
       title: $("title").value.trim(),
       subtitle: $("showBirth").checked ? birthLine(person) : "",
       footer: $("showBig3").checked ? signsLine(person) : "",
@@ -85,8 +86,9 @@ let catalogue = null;
 let product = "paper";
 let size = 0;
 let frame = null;
-let background = "full";
+let background = "clear";
 let prismView = "block";
+let center = "dark";   // the small circle, on a clear prism in a pale scheme
 
 const wall = () => catalogue.products.find((p) => p.id === product);
 
@@ -99,7 +101,7 @@ const sizesOf = (id) => {
 /** The chosen prism's `sheet`, or null for anything else. */
 function prismChosen() {
   // Nobody saved here yet: the homepage's prism, as it was left.
-  if (example) return asked.product ? { inches: [6, 8], dpi: 0, pixels: null, clear: asked.background === "clear" } : null;
+  if (example) return asked.product ? { inches: [6, 8], dpi: 0, pixels: null, clear: (asked.background ?? background) === "clear" } : null;
   return (catalogue && wall()?.kind === "prism" && chosen().sheet) || null;
 }
 
@@ -121,11 +123,14 @@ function refresh() {
   const prism = prismChosen();
   const alone = prism && prismLayout(prism).alone;
   $("productDetail").textContent = [p?.detail, alone && "This size shows the instrument on its own, without the name or birth details.",
-    prism?.clear && "With a clear background you see through the block around the instrument, and through its palest parts."].filter(Boolean).join(" ");
+    prism?.clear && "With a clear background you see through the block around the instrument and between its rings, and through its palest parts."].filter(Boolean).join(" ");
   $("backgroundSet").hidden = !p?.options.background;
   // The filled background is the colour scheme's own, and two of those are pale.
   const filled = document.querySelector(".background-full");
   if (filled) filled.textContent = isDark(sheetOptions().look.palette.ground) ? "Dark" : "Light";
+  // Only a pale scheme on a clear block has a pale circle to offer.
+  $("centerSet").hidden = !(prism?.clear && !isDark(sheetOptions().look.palette.ground));
+  $("centerNote").hidden = center !== "pale";
   for (const id of ["title", "showBirth", "showBig3"]) $(id).disabled = Boolean(alone);
   $("sheet").classList.toggle("prism", Boolean(prism));
   $("views").hidden = !prism;
@@ -187,8 +192,13 @@ function buildOrder() {
       radio($("frames"), "frame", f.key === frame, () => { frame = f.key; }, span(f.label));
     }
   }
-  for (const b of catalogue.products.find((p) => p.options.background)?.options.background ?? []) {
+  // Clear is the one picked to begin with, so it is listed first.
+  const backgrounds = catalogue.products.find((p) => p.options.background)?.options.background ?? [];
+  for (const b of [...backgrounds].sort((x, y) => (y.key === "clear") - (x.key === "clear"))) {
     radio($("backgrounds"), "background", b.key === background, () => { background = b.key; redrawPrism(); }, span(b.label, `background-${b.key}`));
+  }
+  for (const [value, text] of [["dark", "Dark"], ["pale", "Pale"]]) {
+    radio($("centers"), "center", value === center, () => { center = value; redrawPrism(); }, span(text));
   }
   buildSizes();
   catalogue.prints[0].papers.forEach((_, i) => $("paper").append(option(i, "")));

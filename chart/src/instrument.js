@@ -480,11 +480,23 @@ export function drawInstrument(canvas, chart, options = {}) {
 
   function drawPlate(c) {
     const rim = circlePath(g.c.x, g.c.y, g.plate);
-    fill(c, rim, solid(pal.plate));
+    // `openPlate`, for clear acrylic: the disc is cut away instead of filled,
+    // so you see through between the rings, and its lines are drawn darker,
+    // because their own colours are meant for the plate behind them.
+    const open = options.openPlate === true;
+    if (open) {
+      c.save();
+      c.globalCompositeOperation = "destination-out";
+      fill(c, rim, solid("#000000"));
+      c.restore();
+    } else {
+      fill(c, rim, solid(pal.plate));
+    }
+    const line = (hex) => (open ? `#${hexParts(hex).map((v) => Math.round(v * 0.5).toString(16).padStart(2, "0")).join("")}` : hex);
     c.save();
     c.clip(rim);
     for (const r of [g.plate, g.equator, cancerRadius(g.equator)]) {
-      stroke(c, circlePath(g.c.x, g.c.y, r), solid(rgba(pal.engraving, 0.45)), 0.9);
+      stroke(c, circlePath(g.c.x, g.c.y, r), solid(rgba(line(pal.engraving), 0.45)), 0.9);
     }
     const lat = chart.latitude;
     if (Number.isFinite(lat)) {
@@ -496,12 +508,12 @@ export function drawInstrument(canvas, chart, options = {}) {
         // projection hands back a negative one for the same circle, which
         // CoreGraphics quietly normalises and a canvas arc refuses.
         stroke(c, circlePath(g.c.x, g.c.y - a.offset, Math.abs(a.radius)),
-          solid(rgba(pal.horizonLine, fade)), 0.6);
+          solid(rgba(line(pal.horizonLine), fade)), 0.6);
       }
       const h = almucantar(0, lat, g.equator);
       if (h) {
         stroke(c, circlePath(g.c.x, g.c.y - h.offset, Math.abs(h.radius)),
-          solid(rgba(pal.horizonLine, 0.85)), 1.8);
+          solid(rgba(line(pal.horizonLine), 0.85)), 1.8);
       }
     }
     c.restore();
@@ -1033,7 +1045,17 @@ export function drawInstrument(canvas, chart, options = {}) {
   function drawHub(c) {
     const sun = chart.bodies.find((b) => b.name === "sun");
     const r = g.hub;
-    fill(c, circlePath(g.c.x, g.c.y, r), solid(rgba(pal.ground, 0.96)));
+    // Solid on clear acrylic: with no plate behind it, the rule and the horizon
+    // would show through the lettering. And dark there unless `paleHub` asks
+    // otherwise, because pale ink may not show: a scheme with a pale ground
+    // trades it with its dark ink.
+    const open = options.openPlate === true;
+    const light = (hex) => hexParts(hex).reduce((a, b) => a + b, 0);
+    const swap = open && options.paleHub !== true && light(pal.ground) > light(pal.resist);
+    const hub = swap
+      ? { fill: pal.resist, rising: m.lit, sign: pal.ground, sun: rgba(pal.ground, 0.75) }
+      : { fill: pal.ground, rising: pal.brass, sign: pal.resist, sun: pal.muted };
+    fill(c, circlePath(g.c.x, g.c.y, r), solid(rgba(hub.fill, open ? 1 : 0.96)));
     // strokeBorder: the 2pt line sits inside the circle's edge
     // A single stroked circle has no overlaps, so plain alpha is exact.
     c.save();
@@ -1043,11 +1065,11 @@ export function drawInstrument(canvas, chart, options = {}) {
 
     const signName = SIGNS[signIndex(asc)];
     const lines = [
-      { text: "RISING", font: `400 11px ${font.body}`, color: pal.brass, tracking: 1.6, size: 11, leading: 1.54 },
-      { text: `${SIGN_GLYPHS[signIndex(asc)]} ${signName}`, font: `700 ${g.size * 0.052}px ${font.display}`, color: pal.resist, size: g.size * 0.052, leading: 1.36 },
+      { text: "RISING", font: `400 11px ${font.body}`, color: hub.rising, tracking: 1.6, size: 11, leading: 1.54 },
+      { text: `${SIGN_GLYPHS[signIndex(asc)]} ${signName}`, font: `700 ${g.size * 0.052}px ${font.display}`, color: hub.sign, size: g.size * 0.052, leading: 1.36 },
       {
         text: `${Math.round(degreeWithinSign(asc))}° · Sun in ${sun ? SIGNS[signIndex(sun.longitude)] : ""}`,
-        font: `400 ${g.size * 0.026}px ${font.body}`, color: pal.muted, size: g.size * 0.026, leading: 1.54,
+        font: `400 ${g.size * 0.026}px ${font.body}`, color: hub.sun, size: g.size * 0.026, leading: 1.54,
       },
     ];
     // Line boxes at each font's own line height (Spectral's is tall), stacked
