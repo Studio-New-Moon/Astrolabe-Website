@@ -753,11 +753,13 @@ export function drawInstrument(canvas, chart, options = {}) {
     return ink;
   }
 
+  const reteWidth = g.size * 0.026;
+
   function drawRete(c, ring, pointers) {
     const { centre, radius: r } = ring;
     for (const ptr of pointers) drawStarBlade(c, ptr);
 
-    const ringWidth = g.size * 0.026;
+    const ringWidth = reteWidth;
     stroke(c, circlePath(centre.x, centre.y, r),
       // The app ends this ramp in one brass tone whatever the metal, which left a
       // gold patch on a silver ring; here each other metal ends in its own.
@@ -1042,7 +1044,7 @@ export function drawInstrument(canvas, chart, options = {}) {
 
   // ================================================================ the hub
 
-  function drawHub(c) {
+  function drawHub(c, ring) {
     const sun = chart.bodies.find((b) => b.name === "sun");
     const r = g.hub;
     // Solid on clear acrylic: with no plate behind it, the rule and the horizon
@@ -1069,9 +1071,17 @@ export function drawInstrument(canvas, chart, options = {}) {
     const heights = lines.map((ln) => ln.size * ln.leading);
     const total = heights.reduce((a, b) => a + b, 0) + (lines.length - 1);
     let y = g.c.y - total / 2;
-    const maxWidth = (r - g.size * 0.012) * 2;
+    const widest = (r - g.size * 0.012) * 2;
+    // The ring lies over one edge of the hub, so a line beside it narrows to
+    // stay clear, still centred.
+    const inner = ring.radius - reteWidth / 2 - g.size * 0.008;
+    const clearOfRing = (at) => {
+      const dy = at - ring.centre.y;
+      return 2 * (Math.sqrt(Math.max(inner * inner - dy * dy, 0)) - Math.abs(g.c.x - ring.centre.x));
+    };
     lines.forEach((ln, i) => {
       const cy = y + heights[i] / 2;
+      const maxWidth = Math.min(widest, clearOfRing(cy - ln.size * 0.4), clearOfRing(cy + ln.size * 0.4));
       let ink = inkLine(ln, ln.font, maxWidth);
       if (ink && ink.width > maxWidth) {
         const scale = Math.max(0.6, maxWidth / ink.width);
@@ -1268,16 +1278,35 @@ export function drawInstrument(canvas, chart, options = {}) {
   }
 
   for (const cluster of groups) drawArmature(ctx, cluster, pointers, ring);
-  drawHub(ctx);
+  drawHub(ctx, ring);
 
-  // Pointers whose tips reach inside the hub are redrawn over it, clipped to
-  // the hub, exactly as the app's third canvas does.
+  // The ring always crosses the hub's edge near 0° Cancer, and some pointers
+  // reach inside it, so the whole rete is laid over the hub again, clipped
+  // there. Redrawing the pointers without the ring would leave their heels,
+  // which are meant to be tucked beneath it, lying bare on top. The rule goes
+  // back over the ring too, so it isn't cut off part of the way across.
+  //
+  // It is drawn on a layer and laid down once: clipped stroke by stroke, the
+  // clip's soft edge lets each heel show through the ring as a line of specks.
+  // The clip is a point wider than the hub, to cover the hub's rim.
+  const over = g.hub + 1;
+  const left = Math.floor((g.c.x - over) * dpr), top = Math.floor((g.c.y - over) * dpr);
+  const side = Math.ceil(over * 2) + 2;
+  const layer = makeLayer(side, side, dpr);
+  const lc = layer.ctx;
+  lc.setTransform(dpr, 0, 0, dpr, -left, -top);
+  drawRete(lc, ring, pointers);
+  const half = reteWidth / 2;
+  const band = circlePath(ring.centre.x, ring.centre.y, ring.radius + half);
+  band.addPath(circlePath(ring.centre.x, ring.centre.y, ring.radius - half));
+  lc.save();
+  lc.clip(band, "evenodd");
+  drawRule(lc);
+  lc.restore();
   ctx.save();
-  ctx.clip(circlePath(g.c.x, g.c.y, g.hub));
-  const ringWidth = g.size * 0.026;
-  for (const ptr of pointers) drawStarBlade(ctx, ptr);
-  for (const ptr of pointers) drawStarJoint(ctx, ptr, ring.centre, ring.radius, ringWidth);
-  for (const ptr of pointers) drawStarHead(ctx, ptr);
+  ctx.clip(circlePath(g.c.x, g.c.y, over));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(layer.canvas, left, top);
   ctx.restore();
 
   const studs = groups.flat();
