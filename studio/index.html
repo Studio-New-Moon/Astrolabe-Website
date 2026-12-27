@@ -83,6 +83,7 @@
   import { POSTER, PRINT, canvasBlob, drawMiddle, isShape, middle } from "/account/src/shape.js";
   import { textileBlob, textilesFor } from "/studio/src/textiles.js";
   import { CANVAS_FILES, canvasFileBlob } from "/studio/src/canvas.js";
+  import { shirtFileBlob } from "/studio/src/shirt.js";
 
   const KEY = "astrolabe.studioKey";
   const $ = (id) => document.getElementById(id);
@@ -145,7 +146,7 @@
       const late = p.status === "in_progress" || p.status === "changes_requested"
         ? Date.parse(p.dueBy) < Date.now() : false;
       const button = el("button", { type: "button" },
-        el("span", { className: "badge" }, (p.testMode ? "Test · " : "") + (LABELS[p.status] ?? p.status) + (p.pair ? " · Pair" : "")),
+        el("span", { className: "badge" }, (p.testMode ? "Test · " : "") + (LABELS[p.status] ?? p.status) + (p.pair ? " · Pair" : "") + (p.mugsWaiting?.length ? " · Mug waiting" : "")),
         el("span", {}, p.email),
         el("span", { className: "due" + (late ? " late" : "") },
           p.status === "approved" ? `approved ${longDay(p.approvedAt)}` : `due ${longDay(p.dueBy)}${late ? " (late)" : ""}`));
@@ -160,37 +161,44 @@
     }
   }
 
-  // A mug's print file: the artwork twice, once on each side of the cup, on
-  // the mug's whole print area at 300 dpi. The same layout as the unfinished signs'
-  // (App/Tools/make_mug_files.py): each copy 40% of the width, centred at
-  // 20% and 80%. Made here, from the artwork just uploaded, because a
-  // plain artwork file would be centred opposite the handle and wrapped
-  // half way round the cup.
+  // A mug's print file: a scene of its own, one picture wide enough to go all
+  // the way round and as tall as the print area (300 dpi). The two sizes
+  // differ by under 1%, which is cut off, never stretched.
   const MUG_SIZES = { mug11: [2362, 1134], mug15: [2516, 1217] };
-  async function mugBlob(bitmap, [w, h]) {
-    const canvas = document.createElement("canvas");
-    canvas.width = w; canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    const cw = Math.round(w * 0.4), ch = Math.round(cw * 3 / 4);
-    ctx.imageSmoothingQuality = "high";
-    for (const c of [0.2, 0.8]) ctx.drawImage(bitmap, ...middle(bitmap, PRINT), Math.round(w * c - cw / 2), Math.round((h - ch) / 2), cw, ch);
-    return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("canvas"))), "image/png"));
-  }
-  // A scene of the mug's own instead: one picture, wide enough to go all the
-  // way round and as tall as the print area. The two sizes differ by under
-  // 1%, which is cut off, never stretched.
   const MUG_SCENE = 2362 / 1134;
-  const sceneBlob = (bitmap, [w, h]) => canvasBlob(drawMiddle(bitmap, w / h, h), "image/png");
-  async function makeMugFiles(p, source, scene = false) {
+  async function makeMugFiles(p, source) {
     const bitmap = await createImageBitmap(source);
-    if (scene && !isShape(bitmap, MUG_SCENE)) throw new Error(`it's ${bitmap.width}×${bitmap.height}, and a mug scene is 2516×1217`);
-    if (scene && bitmap.height < 1134) throw new Error(`it's only ${bitmap.height} pixels tall, and a mug needs 1134 or more, ideally 1217`);
-    for (const [size, dims] of Object.entries(MUG_SIZES)) {
-      const res = await api(`/studio/mug?poster=${p.id}&size=${size}${scene ? "&scene=1" : ""}`, { method: "PUT", headers: { "Content-Type": "image/png" }, body: await (scene ? sceneBlob : mugBlob)(bitmap, dims) });
+    if (!isShape(bitmap, MUG_SCENE)) throw new Error(`it's ${bitmap.width}×${bitmap.height}, and a mug scene is 2516×1217`);
+    if (bitmap.height < 1134) throw new Error(`it's only ${bitmap.height} pixels tall, and a mug needs 1134 or more, ideally 1217`);
+    for (const [size, [w, h]] of Object.entries(MUG_SIZES)) {
+      const res = await api(`/studio/mug?poster=${p.id}&size=${size}&scene=1`, { method: "PUT", headers: { "Content-Type": "image/png" }, body: await canvasBlob(drawMiddle(bitmap, w / h, h), "image/png") });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "The mug file didn't upload.");
       Object.assign(p, body.poster);
     }
+    bitmap.close();
+  }
+
+  const mugCount = (n) => `${n} waiting mug order${n === 1 ? "" : "s"}`;
+
+  // Paid mug orders wait for the scene; this sends them on to be printed.
+  async function sendWaitingMugs(p, extra = {}) {
+    const res = await api("/studio/mugs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ poster: p.id, ...extra }) });
+    const body = await res.json();
+    if (body.mugsWaiting) p.mugsWaiting = body.mugsWaiting;
+    if (!res.ok) throw new Error(body.error ?? "the order service refused");
+    return body;
+  }
+
+  // Both shirts print from one file, with the picture at the top of the shirt's
+  // print area.
+  async function makeShirtFile(p, source) {
+    const bitmap = await createImageBitmap(source);
+    const res = await api(`/studio/shirt?poster=${p.id}`, { method: "PUT", headers: { "Content-Type": "image/png" }, body: await shirtFileBlob(bitmap) });
+    bitmap.close();
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error ?? "The shirt file didn't upload.");
+    Object.assign(p, body.poster);
   }
 
   // Prints and Gelato's products are 4:3, so a wider poster needs its middle
@@ -302,15 +310,15 @@
         if (!res.ok) { complain(body.error ?? "Upload failed."); }
         else {
           Object.assign(p, body.poster);
-          let mugNote = "";
+          let fileNote = "";
           upload.textContent = "Making the print file…";
-          try { await makePrintFile(p, f); } catch (e) { mugNote += ` The print file didn't save (${e.message}); use "Make the print file" below, or it can't be printed.`; }
-          upload.textContent = "Making the mug files…";
-          try { await makeMugFiles(p, f); } catch (e) { mugNote += ` The mug files didn't save (${e.message}); use "Make the mug files" below.`; }
+          try { await makePrintFile(p, f); } catch (e) { fileNote += ` The print file didn't save (${e.message}); use "Make the print file" below, or it can't be printed.`; }
+          upload.textContent = "Making the shirt file…";
+          try { await makeShirtFile(p, f); } catch (e) { fileNote += ` The shirt file didn't save (${e.message}); use "Make the shirt file" below.`; }
           upload.textContent = "Making the canvas files…";
-          try { await makeCanvasFiles(p, f); } catch (e) { mugNote += ` The canvas files didn't save (${e.message}); use "Make the canvas files" below.`; }
-          try { await makeTextileFiles(p, f, (m) => { upload.textContent = m; }); } catch (e) { mugNote += ` The tapestry and blanket files didn't save (${e.message}); use "Make the tapestry and blanket files" below.`; }
-          tell((body.warnings.length ? "Uploaded, with warnings below." : "Uploaded. Send it as a proof when you're happy with it.") + mugNote);
+          try { await makeCanvasFiles(p, f); } catch (e) { fileNote += ` The canvas files didn't save (${e.message}); use "Make the canvas files" below.`; }
+          try { await makeTextileFiles(p, f, (m) => { upload.textContent = m; }); } catch (e) { fileNote += ` The tapestry and blanket files didn't save (${e.message}); use "Make the tapestry and blanket files" below.`; }
+          tell((body.warnings.length ? "Uploaded, with warnings below." : "Uploaded. Send it as a proof when you're happy with it.") + fileNote);
           await renderDetail();
           $("warnings")?.replaceChildren(...body.warnings.map((w) => el("p", { className: "warn" }, w)));
           return;
@@ -333,7 +341,7 @@
       print.disabled = false; print.textContent = "Make the print file";
     });
 
-    // A mug's own scene, in place of the picture twice.
+    // A mug's own scene. Mugs ordered before it exists wait for it.
     const sceneFile = el("input", { type: "file", accept: "image/png,image/jpeg", id: "mugScene", disabled: !p.final });
     const scene = el("button", { className: "plain quiet-button", type: "button", disabled: !p.final }, p.mugScene ? "Replace the mug scene" : "Use this scene on mugs");
     scene.addEventListener("click", async () => {
@@ -342,25 +350,56 @@
       const label = scene.textContent;
       scene.disabled = true; scene.textContent = "Making the mug files…";
       try {
-        await makeMugFiles(p, f, true);
-        tell("Mugs of this poster now carry the wide scene.");
-        return renderDetail();
-      } catch (e) { if (e.message !== "unauthorized") complain(`The mug scene wasn't used: ${e.message}.`); }
-      scene.disabled = false; scene.textContent = label;
+        await makeMugFiles(p, f);
+      } catch (e) {
+        if (e.message !== "unauthorized") complain(`The mug scene wasn't used: ${e.message}.`);
+        scene.disabled = false; scene.textContent = label;
+        return;
+      }
+      await sendMugs("Mugs of this poster now carry the wide scene.");
     });
 
-    // Artwork uploaded before mugs were sold has no mug files yet.
-    const mugs = el("button", { className: "plain quiet-button", type: "button", hidden: !p.final || p.mugReady }, "Make the mug files");
-    mugs.addEventListener("click", async () => {
-      mugs.disabled = true; mugs.textContent = "Making the mug files…";
+    async function sendMugs(before = "") {
+      try {
+        const { sent, mugsWaiting } = await sendWaitingMugs(p);
+        if (mugsWaiting.length) complain(`${before} ${mugCount(mugsWaiting.length)} couldn't be sent to the printer. Try "Send the waiting mugs" in a minute.`.trim());
+        else tell(`${before} ${sent ? `Sent ${mugCount(sent)} to the printer.` : "No mug orders were waiting."}`.trim());
+      } catch (e) { if (e.message !== "unauthorized") complain(`${before} The waiting mug orders weren't sent: ${e.message}`.trim()); }
+      renderList();
+      renderDetail();
+    }
+
+    const waiting = el("div", {});
+    if (p.mugsWaiting?.length) {
+      const resend = el("button", { className: "plain quiet-button", type: "button", hidden: !p.mugScene }, "Send the waiting mugs");
+      resend.addEventListener("click", () => { resend.disabled = true; sendMugs(); });
+      waiting.append(el("p", { className: "warn" }, `${mugCount(p.mugsWaiting.length)}. ${p.mugScene ? "The scene is ready." : "Upload the scene below and they're sent to the printer."}`),
+        ...p.mugsWaiting.map((h) => {
+          const drop = el("button", { className: "plain quiet-button", type: "button" }, "Refunded, don't make it");
+          drop.addEventListener("click", async () => {
+            if (!confirm("Remove this mug order? It won't be printed. This doesn't refund the customer: do that in Stripe.")) return;
+            drop.disabled = true;
+            try { await sendWaitingMugs(p, { drop: h.session }); tell("Removed. That mug won't be printed."); }
+            catch (e) { if (e.message !== "unauthorized") complain(`It wasn't removed: ${e.message}`); }
+            renderList();
+            renderDetail();
+          });
+          return el("div", { className: "row" }, el("span", {}, `${h.itemName}${h.quantity > 1 ? ` × ${h.quantity}` : ""}, paid ${longDay(h.paidAt)}`), drop);
+        }), resend);
+    }
+
+    // The same for artwork uploaded before shirts had a file of their own.
+    const shirt = el("button", { className: "plain quiet-button", type: "button", hidden: !p.final || p.shirtReady }, "Make the shirt file");
+    shirt.addEventListener("click", async () => {
+      shirt.disabled = true; shirt.textContent = "Making the shirt file…";
       try {
         const res = await api(`/studio/file?poster=${p.id}&which=final`);
         if (!res.ok) throw new Error("couldn't read the artwork");
-        await makeMugFiles(p, await res.blob());
-        tell("Mug files made. This poster can now be ordered on a mug.");
+        await makeShirtFile(p, await res.blob());
+        tell("Shirt file made. This poster can now be ordered on a T-shirt or sweatshirt.");
         return renderDetail();
-      } catch (e) { if (e.message !== "unauthorized") complain(`The mug files didn't save: ${e.message}`); }
-      mugs.disabled = false; mugs.textContent = "Make the mug files";
+      } catch (e) { if (e.message !== "unauthorized") complain(`The shirt file didn't save: ${e.message}`); }
+      shirt.disabled = false; shirt.textContent = "Make the shirt file";
     });
 
     // The same for artwork uploaded before canvases had files of their own.
@@ -418,10 +457,11 @@
       warnings,
       upload,
       print,
-      mugs,
+      shirt,
       canvases,
       textiles,
-      el("div", { className: "field" }, el("label", { htmlFor: "mugScene" }, `Mug scene: one wide, full-height picture that wraps the mug, ideally 2516×1217. ${p.mugScene ? "In use now." : "Without one, a mug shows the poster twice."} Upload it again after replacing the artwork.`), sceneFile),
+      waiting,
+      el("div", { className: "field" }, el("label", { htmlFor: "mugScene" }, `Mug scene: one wide, full-height picture that wraps the mug, ideally 2516×1217. ${p.mugScene ? "In use now." : "Mug orders wait until there is one."} Upload it again after replacing the artwork.`), sceneFile),
       el("div", { className: "row" }, scene),
       el("div", { className: "field" }, el("label", { htmlFor: "note" }, "Note to the customer"), note),
       send);

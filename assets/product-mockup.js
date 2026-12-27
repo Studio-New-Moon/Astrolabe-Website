@@ -21,6 +21,11 @@
 // side of the frame, where the picture's edge folds round mirrored (FOLDS).
 // Both were measured from a ruler draft on 2026-12-26.
 //
+// Shirts print from a file with the picture at the top of the print area, so
+// it sits on the chest rather than where "meet" alone would centre it. Their
+// corners are the centred ones raised by a quarter of the area's height
+// (2026-12-26, checked against drafts of real shirt files).
+//
 // Every position is measured against the photo as it is actually drawn. The
 // photo is shown object-fit: contain, so in a box of another shape it has empty
 // space beside or above it; placing the art against the box instead of the
@@ -46,17 +51,17 @@
              photo: function () { return "metal"; } },
     acrylic: { quad: [[0.73, 0.97], [99.07, 0.97], [99.07, 98.67], [0.73, 98.76]],
                photo: function () { return "acrylic"; } },
-    tshirt: { quad: [[34.33, 32.73], [65.73, 32.73], [65.8, 56.4], [34.33, 56.4]],
+    tshirt: { quad: [[34.33, 23.53], [65.73, 23.53], [65.8, 47.2], [34.33, 47.2]],
               photo: function (o) { return "tshirt-" + (o.color || "white"); } },
-    sweatshirt: { quad: [[35.07, 41.4], [66.2, 41.47], [66.27, 64.87], [35.07, 64.87]],
+    sweatshirt: { quad: [[35.07, 32.33], [66.2, 32.4], [66.27, 55.8], [35.07, 55.8]],
                   photo: function (o) { return "sweatshirt-" + (o.color || "white"); } },
     tote: { quad: [[24.33, 52.53], [79.04, 52.53], [79.04, 76.93], [24.33, 76.93]],
             photo: function (o) { return "tote-" + (o.color || "natural"); } },
     mug: {
       quad: function (o) {
-        // A poster's mug: one of the two copies the studio page lays out,
-        // the one facing the camera; the other is on the far side. Signs'
-        // mugs have a wide scene and pictures of their own on /prints/.
+        // One picture on the side facing the camera. Nothing on sale looks
+        // like this now: signs' and posters' mugs carry a wide scene, which
+        // has pictures of its own.
         return o.size === "15-oz"
           ? [[32.0, 25.87], [76.67, 26.07], [75.87, 66.93], [32.53, 66.47]]
           : [[30.73, 31.2], [70.93, 31.67], [70.47, 65.27], [31.2, 64.27]];
@@ -122,6 +127,12 @@
     if (!box || !quad) return;
     var px = quad.map(function (q) { return [rect.x + q[0] / 100 * rect.w, rect.y + q[1] / 100 * rect.h]; });
     var m = squareToQuad(px);
+    // A face seen straight on needs no perspective. Chrome can leave a plain
+    // matrix3d drawn soft, so that one is sent as a flat matrix.
+    if (Math.abs(m[6]) < 1e-9 && Math.abs(m[7]) < 1e-9) {
+      box.style.transform = "matrix(" + [m[0] / ART_W, m[3] / ART_W, m[1] / ART_H, m[4] / ART_H, m[2], m[5]].join(",") + ")";
+      return;
+    }
     box.style.transform = "matrix3d(" + [
       m[0] / ART_W, m[3] / ART_W, 0, m[6] / ART_W,
       m[1] / ART_H, m[4] / ART_H, 0, m[7] / ART_H,

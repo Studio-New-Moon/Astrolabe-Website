@@ -234,8 +234,9 @@
       previewSrc = URL.createObjectURL(await canvasBlob(drawMiddle(bitmap, PRINT, Math.min(1200, art.height)), "image/jpeg", 0.9));
       bitmap.close();
     }
-    // A mug and a canvas print from their own files, made in the studio with
-    // the artwork; until they exist neither is offered for this poster. Each size of
+    // Shirts and a canvas print from their own files, made in the studio with
+    // the artwork; until they exist neither is offered for this poster. A mug
+    // is offered at once, and its order waits for its scene. Each size of
     // tapestry and blanket has its own file too.
     const ready = p.textilesReady || [];
     const textiles = (data.textiles || []).map((g) => {
@@ -244,8 +245,8 @@
     });
     // Paper prints and the rest need the 4:3 middle of a wider poster.
     const printable = p.printReady !== false;
-    const goods = [...(data.products || []).filter((g) => (g.id === "mug" ? p.mugReady : g.id === "canvas" ? p.canvasReady : printable)), ...textiles].filter((g) => g.variants?.length);
-    const TITLES = { size: "Size", color: "Colour", frame: "Frame" };
+    const goods = [...(data.products || []).filter((g) => (g.id === "mug" ? p.mugReady : g.id === "canvas" ? p.canvasReady : g.id === "tshirt" || g.id === "sweatshirt" ? p.shirtReady : printable)), ...textiles].filter((g) => g.variants?.length);
+    const TITLES = { size: "Size", color: "Color", frame: "Frame" };
 
     const product = el("select", { id: `product-${p.id}` },
       ...(printable ? [el("option", { value: "paper" }, "Paper print")] : []),
@@ -261,7 +262,7 @@
     const goodsRows = el("div", { className: "print-form" });
     const mock = el("div", { hidden: true });
     const mockNote = el("p", { className: "note", hidden: true },
-      "A preview on the print partner's own photo of the product, with your poster where they place it. Colours on a screen are only a guide.");
+      "A preview on the print partner's own photo of the product, with your poster where they place it. Colors on a screen are only a guide.");
 
     const currentGoods = () => goods.find((g) => g.id === product.value) || null;
     const goodsOptions = () => Object.fromEntries([...goodsRows.querySelectorAll("select")].map((s) => [s.name, s.value]));
@@ -296,9 +297,11 @@
       const c = chosen();
       total.textContent = c ? money(c.unitCents * Number(qty.value), "usd") : "";
       const g = currentGoods();
-      const scene = g?.id === "mug" && p.mugScene;
+      // Every mug carries one wide scene. Until this poster has one, it's
+      // painted after the order, so the customer is told it takes longer.
+      const scene = g?.id === "mug";
       const trimmed = wide && !scene && g?.id !== "tapestry";
-      detail.textContent = [scene ? "Your poster as one wide scene that wraps around the mug." : c?.detail,
+      detail.textContent = [scene ? `Your poster as one wide scene that wraps around the mug.${p.mugScene ? "" : " We expand your artwork to fit, so your mug will take extra time."}` : c?.detail,
         trimmed && "This is slightly narrower than your poster, so a thin strip of background at each side isn't shown."].filter(Boolean).map((t) => (trimmed && !t.endsWith(".") ? `${t}.` : t)).join(" ");
       buy.disabled = !c;
       const show = !!(g && !scene && window.ProductMockup && ProductMockup.has(g.id) && previewSrc);

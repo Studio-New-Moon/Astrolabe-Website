@@ -53,6 +53,19 @@
     padding: 10px 0; border-top: 1px solid rgba(176,140,63,0.25); }
   .made .sub{ display: block; color: var(--muted); font-size: 13px; }
   .made .price{ font-family: var(--font-display); color: var(--resist); font-size: 17px; }
+  .ways{ list-style: none; margin: 16px 0 0; padding: 0; display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+  .ways li{ display: block; padding: 0; border: 0; }
+  .ways .tile{ aspect-ratio: 1; overflow: hidden; border-radius: 10px; background: #fff;
+    display: grid; align-items: center; box-shadow: 0 4px 14px rgba(0,0,0,0.3); }
+  .ways .mockup{ border: 0; border-radius: 0; background: none; }
+  .ways .tile img.whole{ display: block; width: 100%; height: 100%; object-fit: cover; }
+  .ways .flat{ padding: 7%; }
+  .ways .shirt .mockup{ transform: scale(1.5); transform-origin: 50% 18%; }
+  .ways .tote .mockup{ transform: translateY(-12%); }
+  .ways + .note{ margin-top: 16px; }
+  .ways .name{ display: block; margin-top: 8px; font-size: 15px; color: var(--ink); }
+  .ways .price{ display: block; font-size: 15px; }
   .people{ display: grid; gap: 8px; }
   .people label{
     display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; cursor: pointer;
@@ -131,7 +144,7 @@
       middle. It's ready within 14 days.</li>
       <li>We email you a link. Look at it, then approve it or ask for a change.</li>
       <li>Once you've approved it, download it, and if you like, order it
-      as a print, a blanket, or a wall tapestry.</li>
+      as a print, a blanket, a wall tapestry, and more.</li>
     </ol>
   </section>
 
@@ -184,6 +197,50 @@
     </ul>
     <p class="note">Prices include shipping, but not the $49 digital poster. Each
     piece is made to order and ships to addresses in the United States.</p>
+  </section>
+
+  <section class="card made" aria-labelledby="ways-title">
+    <h2 id="ways-title">More Ways to Print It</h2>
+    <p class="muted-prose">You can also order your approved poster as a paper
+    print, from $19.99, or on any of these.</p>
+    <ul class="ways">
+      <li>
+        <div class="tile flat"><div data-mock="framed" data-options='{"frame":"black"}' data-label="The example chart poster in a black wood frame"></div></div>
+        <span class="name">Framed print</span><span class="price">From $53.99</span><span class="sub">12 × 16 to 24 × 32 in, four wood frame colors</span>
+      </li>
+      <li>
+        <div class="tile flat"><div data-mock="canvas" data-options='{}' data-label="The example chart poster as a stretched canvas, seen from an angle"></div></div>
+        <span class="name">Canvas</span><span class="price">From $46.99</span><span class="sub">12 × 16 to 24 × 32 in, on a slim wooden frame</span>
+      </li>
+      <li>
+        <div class="tile flat"><div data-mock="metal" data-options='{}' data-label="The example chart poster as a metal print"></div></div>
+        <span class="name">Metal</span><span class="price">From $43.99</span><span class="sub">12 × 16 to 24 × 32 in, on 3 mm aluminum</span>
+      </li>
+      <li>
+        <div class="tile flat"><div data-mock="acrylic" data-options='{}' data-label="The example chart poster as an acrylic print"></div></div>
+        <span class="name">Acrylic</span><span class="price">From $53.99</span><span class="sub">12 × 16 to 24 × 32 in, behind 4 mm clear acrylic</span>
+      </li>
+      <li>
+        <div class="tile shirt"><div data-mock="tshirt" data-options='{"color":"black"}' data-label="The example chart poster on the front of a black T-shirt"></div></div>
+        <span class="name">T-shirt</span><span class="price">From $26.99</span><span class="sub">Unisex S to 3XL, five colors</span>
+      </li>
+      <li>
+        <div class="tile shirt"><div data-mock="sweatshirt" data-options='{"color":"sand"}' data-label="The example chart poster on the front of a sand sweatshirt"></div></div>
+        <span class="name">Sweatshirt</span><span class="price">From $34.99</span><span class="sub">Unisex S to 3XL, four colors</span>
+      </li>
+      <li>
+        <div class="tile tote"><div data-mock="tote" data-options='{"color":"natural"}' data-label="The example chart poster on a natural cotton tote bag"></div></div>
+        <span class="name">Tote bag</span><span class="price">$24.99</span><span class="sub">Cotton, natural or black</span>
+      </li>
+      <li>
+        <div class="tile"><img class="whole" src="/poster/chart-mug.jpg" alt="The example chart poster's scene on a white mug, seen from the front" width="800" height="800" loading="lazy"></div>
+        <span class="name">Mug</span><span class="price">From $22.99</span><span class="sub">White ceramic, 11 or 15 oz. Mugs take extra time, because we expand your artwork to wrap all the way around.</span>
+      </li>
+    </ul>
+    <p class="note">These previews show the one-person example poster on our print partner's own
+    photos of each product. Colors on a screen are only a guide. Prices include
+    shipping, but not the $49 digital poster. Each piece is made to order and
+    ships to addresses in the United States.</p>
   </section>
 
   <noscript>
@@ -437,5 +494,12 @@
   });
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "1b4ff25c9c9c4923b92ff0101dc01c16"}'></script>
+<script src="/assets/product-mockup.js"></script>
+<script>
+  document.querySelectorAll("[data-mock]").forEach(function (box) {
+    ProductMockup.render(box, box.dataset.mock, JSON.parse(box.dataset.options),
+      "/poster/example-chart-poster-800.jpg", box.dataset.label);
+  });
+</script>
 </body>
 </html>
