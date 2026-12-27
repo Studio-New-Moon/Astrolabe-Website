@@ -81,7 +81,7 @@
 <script type="module">
   import { BROKER, longDay } from "/account/src/posters.js";
   import { POSTER, PRINT, canvasBlob, drawMiddle, isShape, middle } from "/account/src/shape.js";
-  import { textileBlob, textilesFor } from "/studio/src/textiles.js";
+  import { textileBlob, textilesFor, widePaintingProblem } from "/studio/src/textiles.js";
   import { CANVAS_FILES, canvasFileBlob } from "/studio/src/canvas.js";
   import { shirtFileBlob } from "/studio/src/shirt.js";
 
@@ -146,7 +146,7 @@
       const late = p.status === "in_progress" || p.status === "changes_requested"
         ? Date.parse(p.dueBy) < Date.now() : false;
       const button = el("button", { type: "button" },
-        el("span", { className: "badge" }, (p.testMode ? "Test · " : "") + (LABELS[p.status] ?? p.status) + (p.pair ? " · Pair" : "") + (p.mugsWaiting?.length ? " · Mug waiting" : "")),
+        el("span", { className: "badge" }, (p.testMode ? "Test · " : "") + (LABELS[p.status] ?? p.status) + (p.pair ? " · Pair" : "") + (p.mugsWaiting?.length ? " · Mug waiting" : "") + (p.tapestriesWaiting?.length ? " · Tapestry waiting" : "")),
         el("span", {}, p.email),
         el("span", { className: "due" + (late ? " late" : "") },
           p.status === "approved" ? `approved ${longDay(p.approvedAt)}` : `due ${longDay(p.dueBy)}${late ? " (late)" : ""}`));
@@ -179,13 +179,19 @@
     bitmap.close();
   }
 
-  const mugCount = (n) => `${n} waiting mug order${n === 1 ? "" : "s"}`;
+  // Paid orders that wait for artwork made after the sale.
+  const WAITS = {
+    mug: { path: "/studio/mugs", listed: "mugsWaiting", many: "mugs", upload: "the scene", none: "No mug orders were waiting.", ready: (p) => p.mugScene },
+    tapestry: { path: "/studio/tapestries", listed: "tapestriesWaiting", many: "tapestries", upload: "the wide painting", none: "No tapestry orders were waiting.", ready: (p) => (p.textilesReady ?? []).includes("tapestryLarge") },
+  };
+  const waitCount = (kind, n) => `${n} waiting ${kind} order${n === 1 ? "" : "s"}`;
 
-  // Paid mug orders wait for the scene; this sends them on to be printed.
-  async function sendWaitingMugs(p, extra = {}) {
-    const res = await api("/studio/mugs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ poster: p.id, ...extra }) });
+  // Sends them on to be printed, or forgets one that was refunded.
+  async function sendWaiting(p, kind, extra = {}) {
+    const { path, listed } = WAITS[kind];
+    const res = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ poster: p.id, ...extra }) });
     const body = await res.json();
-    if (body.mugsWaiting) p.mugsWaiting = body.mugsWaiting;
+    if (body[listed]) p[listed] = body[listed];
     if (!res.ok) throw new Error(body.error ?? "the order service refused");
     return body;
   }
@@ -240,6 +246,18 @@
     }
     bitmap.close();
     if (!textilesReady(p)) throw new Error("not all of them were kept");
+  }
+
+  // The large tapestry is cut from the wide painting, not from the poster.
+  async function makeLargeTapestry(p, source) {
+    const bitmap = await createImageBitmap(source);
+    const wrong = widePaintingProblem(bitmap);
+    if (wrong) { bitmap.close(); throw new Error(wrong); }
+    const res = await api(`/studio/textile?poster=${p.id}&item=tapestryLarge`, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: await textileBlob("tapestryLarge", bitmap) });
+    bitmap.close();
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error ?? "the file didn't upload");
+    Object.assign(p, body.poster);
   }
 
   // The artwork with the strips prints leave out shaded, to check that
@@ -356,30 +374,32 @@
         scene.disabled = false; scene.textContent = label;
         return;
       }
-      await sendMugs("Mugs of this poster now carry the wide scene.");
+      await sendOn("mug", "Mugs of this poster now carry the wide scene.");
     });
 
-    async function sendMugs(before = "") {
+    async function sendOn(kind, before = "") {
+      const { listed, many, none } = WAITS[kind];
       try {
-        const { sent, mugsWaiting } = await sendWaitingMugs(p);
-        if (mugsWaiting.length) complain(`${before} ${mugCount(mugsWaiting.length)} couldn't be sent to the printer. Try "Send the waiting mugs" in a minute.`.trim());
-        else tell(`${before} ${sent ? `Sent ${mugCount(sent)} to the printer.` : "No mug orders were waiting."}`.trim());
-      } catch (e) { if (e.message !== "unauthorized") complain(`${before} The waiting mug orders weren't sent: ${e.message}`.trim()); }
+        const { sent, [listed]: left } = await sendWaiting(p, kind);
+        if (left.length) complain(`${before} ${waitCount(kind, left.length)} couldn't be sent to the printer. Try "Send the waiting ${many}" in a minute.`.trim());
+        else tell(`${before} ${sent ? `Sent ${waitCount(kind, sent)} to the printer.` : none}`.trim());
+      } catch (e) { if (e.message !== "unauthorized") complain(`${before} The waiting ${kind} orders weren't sent: ${e.message}`.trim()); }
       renderList();
       renderDetail();
     }
 
     const waiting = el("div", {});
-    if (p.mugsWaiting?.length) {
-      const resend = el("button", { className: "plain quiet-button", type: "button", hidden: !p.mugScene }, "Send the waiting mugs");
-      resend.addEventListener("click", () => { resend.disabled = true; sendMugs(); });
-      waiting.append(el("p", { className: "warn" }, `${mugCount(p.mugsWaiting.length)}. ${p.mugScene ? "The scene is ready." : "Upload the scene below and they're sent to the printer."}`),
-        ...p.mugsWaiting.map((h) => {
+    for (const [kind, { listed, many, upload, ready }] of Object.entries(WAITS)) {
+      if (!p[listed]?.length) continue;
+      const resend = el("button", { className: "plain quiet-button", type: "button", hidden: !ready(p) }, `Send the waiting ${many}`);
+      resend.addEventListener("click", () => { resend.disabled = true; sendOn(kind); });
+      waiting.append(el("p", { className: "warn" }, `${waitCount(kind, p[listed].length)}. ${ready(p) ? `${upload[0].toUpperCase()}${upload.slice(1)} is ready.` : `Upload ${upload} below and ${p[listed].length === 1 ? "it's" : "they're"} sent to the printer.`}`),
+        ...p[listed].map((h) => {
           const drop = el("button", { className: "plain quiet-button", type: "button" }, "Refunded, don't make it");
           drop.addEventListener("click", async () => {
-            if (!confirm("Remove this mug order? It won't be printed. This doesn't refund the customer: do that in Stripe.")) return;
+            if (!confirm(`Remove this ${kind} order? It won't be printed. This doesn't refund the customer: do that in Stripe.`)) return;
             drop.disabled = true;
-            try { await sendWaitingMugs(p, { drop: h.session }); tell("Removed. That mug won't be printed."); }
+            try { await sendWaiting(p, kind, { drop: h.session }); tell(`Removed. That ${kind} won't be printed.`); }
             catch (e) { if (e.message !== "unauthorized") complain(`It wasn't removed: ${e.message}`); }
             renderList();
             renderDetail();
@@ -430,6 +450,24 @@
       textiles.disabled = false; textiles.textContent = "Make the tapestry and blanket files";
     });
 
+    const hasLarge = (p.textilesReady ?? []).includes("tapestryLarge");
+    const wideFile = el("input", { type: "file", accept: "image/png,image/jpeg", id: "widePainting", disabled: !p.final });
+    const wide = el("button", { className: "plain quiet-button", type: "button", disabled: !p.final }, hasLarge ? "Replace the large tapestry" : "Make the large tapestry");
+    wide.addEventListener("click", async () => {
+      const f = wideFile.files[0];
+      if (!f) return complain("Choose a PNG or JPEG of the wide painting first.");
+      const label = wide.textContent;
+      wide.disabled = true; wide.textContent = "Making the large tapestry…";
+      try {
+        await makeLargeTapestry(p, f);
+      } catch (e) {
+        if (e.message !== "unauthorized") complain(`The large tapestry wasn't made: ${e.message.replace(/\.$/, "")}.`);
+        wide.disabled = false; wide.textContent = label;
+        return;
+      }
+      await sendOn("tapestry", "Large tapestry made.");
+    });
+
     const note = el("textarea", { id: "note", maxLength: 2000, placeholder: "Optional: a note to the customer, shown with the proof" });
     const send = el("button", { className: "buy metal-button wide", type: "button" },
       p.proofSentAt ? "Send the updated proof" : "Send the proof to the customer");
@@ -463,6 +501,8 @@
       waiting,
       el("div", { className: "field" }, el("label", { htmlFor: "mugScene" }, `Mug scene: one wide, full-height picture that wraps the mug, ideally 2516×1217. ${p.mugScene ? "In use now." : "Mug orders wait until there is one."} Upload it again after replacing the artwork.`), sceneFile),
       el("div", { className: "row" }, scene),
+      el("div", { className: "field" }, el("label", { htmlFor: "widePainting" }, `Wide painting, for the large tapestry: the whole poster in the middle, with the scene carried on all round it, ideally 9376×5297. ${hasLarge ? "In use now." : "Large tapestry orders wait until there is one."} Upload it again after replacing the artwork.`), wideFile),
+      el("div", { className: "row" }, wide),
       el("div", { className: "field" }, el("label", { htmlFor: "note" }, "Note to the customer"), note),
       send);
     if (p.status === "approved") work.append(el("p", { className: "note" }, "The customer has approved this one. Uploading a new file now changes what they download and print."));

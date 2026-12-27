@@ -6,7 +6,9 @@
 //
 // The picture is never stretched. The tapestry is the shape a poster is made
 // in and shows all of it; the blankets and throw are 4:3 and show its middle
-// (account/src/shape.js). The hem is the picture's own edge mirrored, so a hem
+// (account/src/shape.js). The large tapestry is taller than a poster, so it is
+// the middle of the wide painting instead, which carries the scene on above
+// and below and is uploaded on its own. The hem is the picture's own edge mirrored, so a hem
 // sewn a little off never shows bare cloth.
 //
 // Sizes are inches, upright, from Prodigi's catalogue (2026-12-25). `sheet`
@@ -16,14 +18,22 @@ import { POSTER, canvasBlob, drawMiddle, isShape } from "/account/src/shape.js";
 
 export const TEXTILE_FILES = {
   tapestrySmall: { sheet: [29, 39], face: [26, 36], dpi: 150 },
+  tapestryLarge: { sheet: [54, 63.5], face: [51, 60], dpi: 100 },
   fleeceSmall: { sheet: [32.5, 42.5], face: [30, 40], dpi: 150 },
   fleeceLarge: { sheet: [62.5, 82.5], face: [60, 80], dpi: 100 },
   wovenThrow: { sheet: [60, 80], face: [60, 80], dpi: 96 },
 };
 
-/** The files an artwork can be made into: an older 4:3 one isn't a tapestry's shape. */
+/** The files a poster can be made into: an older 4:3 one isn't a tapestry's shape. */
 export const textilesFor = (artwork) =>
-  Object.keys(TEXTILE_FILES).filter((name) => name !== "tapestrySmall" || isShape(artwork, POSTER));
+  Object.keys(TEXTILE_FILES).filter((name) => name !== "tapestryLarge" && (name !== "tapestrySmall" || isShape(artwork, POSTER)));
+
+/** What is wrong with a wide painting, or null. A poster's own file is refused: its sides would be cut off. */
+export function widePaintingProblem({ width, height }) {
+  if (width / height < 1.6) return `it's ${width}×${height}, not a wide painting`;
+  if (height < 5100) return `it's ${height} pixels tall, and the large tapestry needs at least 5100`;
+  return null;
+}
 
 /** The sheet and the finished face on it, in pixels, sideways. */
 export function textileLayout(name) {

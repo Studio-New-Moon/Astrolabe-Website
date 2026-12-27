@@ -237,10 +237,12 @@
     // Shirts and a canvas print from their own files, made in the studio with
     // the artwork; until they exist neither is offered for this poster. A mug
     // is offered at once, and its order waits for its scene. Each size of
-    // tapestry and blanket has its own file too.
+    // tapestry and blanket has its own file too, and one that `waits` (the
+    // large tapestry) is offered at once like a mug.
     const ready = p.textilesReady || [];
     const textiles = (data.textiles || []).map((g) => {
-      const variants = g.variants.filter((v) => ready.includes(v.variant));
+      const variants = g.variants.filter((v) => v.waits || ready.includes(v.variant)).map((v) => (v.waits && !ready.includes(v.variant)
+        ? { ...v, detail: `${v.detail || g.detail} We expand your artwork to fit, so your ${g.noun} will take extra time.` } : v));
       return { ...g, variants, options: { size: g.options.size.filter((s) => variants.some((v) => v.options.size === s.key)) } };
     });
     // Paper prints and the rest need the 4:3 middle of a wider poster.
@@ -275,7 +277,7 @@
     const chosen = () => {
       if (product.value === "paper") return sizes[Number(size.value)].papers[Number(paper.value)];
       const v = variant();
-      return v ? { productUid: v.productUid, unitCents: v.unitCents, detail: currentGoods().detail } : null;
+      return v ? { productUid: v.productUid, unitCents: v.unitCents, detail: v.detail || currentGoods().detail } : null;
     };
 
     function buildGoods() {
