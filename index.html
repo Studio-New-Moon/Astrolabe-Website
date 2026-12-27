@@ -368,7 +368,7 @@
       <div class="feature prism-words">
         <span class="plate-label">Made From Your Own Chart</span>
         <h2 id="prism-title">Your Birth Chart, as an Instrument You Can Hold.</h2>
-        <p>Every planet is set where it stood when you were born. Have it made as a solid acrylic prism for your desk or a print for your wall, in the metal, colors, and lettering you choose.</p>
+        <p>Every planet is set where it stood when you were born. Have it made as a solid acrylic prism for your desk or shelf, in the metal, colors, and lettering you choose.</p>
         <div class="prism-choices" data-prism="choices" hidden>
           <div class="pick"><span id="pMetal">Metal</span><div class="choice" data-prism="metals" role="radiogroup" aria-labelledby="pMetal"></div></div>
           <div class="pick"><span id="pScheme">Colors</span><div class="choice" data-prism="schemes" role="radiogroup" aria-labelledby="pScheme"></div></div>
@@ -380,7 +380,7 @@
           <div class="pick"><span id="pFont">Lettering</span><div class="choice" data-prism="fonts" role="radiogroup" aria-labelledby="pFont"></div></div>
         </div>
         <div class="plate actions">
-          <div class="action"><a class="metal-button" data-prism="order" href="/prints/instrument/?product=prism">Make Yours</a><p class="note" id="prismPrice">Acrylic prisms and wall prints, made to order</p></div>
+          <div class="action"><a class="metal-button" data-prism="order" href="/prints/instrument/?product=prism">Make Yours</a><p class="note" id="prismPrice">Acrylic prisms, made to order</p></div>
         </div>
       </div>
     </div>
@@ -685,15 +685,11 @@
           el.hidden = false;
         });
 
-        // The least a prism costs, and the least an instrument print does.
+        // The least a prism costs.
         var own = data.instrument;
-        if (own && own.prisms && own.prisms.length && own.prints) {
-          var least = function (list) { return money(Math.min.apply(null, list), "usd"); };
+        if (own && own.prisms && own.prisms.length) {
           document.getElementById("prismPrice").textContent = "Acrylic prisms from " +
-            least(own.prisms[0].variants.map(function (v) { return v.unitCents; })) + ", prints from " +
-            least(own.prints.reduce(function (all, p) {
-              return all.concat(p.papers.map(function (q) { return q.unitCents; }));
-            }, []));
+            money(Math.min.apply(null, own.prisms[0].variants.map(function (v) { return v.unitCents; })), "usd");
         }
 
         // Each paper with what it costs from the smallest size to the

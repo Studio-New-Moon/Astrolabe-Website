@@ -92,7 +92,6 @@ export function lookFromAddress() {
     metal: one("metal", METALS.map((m) => m.id)),
     finish: one("finish", ["polished", "tarnished"]),
     fontSet: one("lettering", PRINT_FONTS.map((f) => f.id)),
-    product: one("product", ["prism"]),
     background: one("background", ["full", "clear"]),
   };
 }
