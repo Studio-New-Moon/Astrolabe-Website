@@ -44,6 +44,9 @@
   .print-form .row{ display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
   .print-form select{ max-width: 70%; }
   .print-form .total{ font-family: var(--font-display); color: var(--resist); font-variant-numeric: tabular-nums; }
+  .journal-cover{ margin: 0; }
+  .journal-cover canvas{ display: block; width: 100%; max-width: 280px; height: auto; margin: 0 auto; filter: drop-shadow(0 6px 14px rgba(0,0,0,.5)); }
+  .journal-cover figcaption{ text-align: center; }
 </style>
 </head>
 <body class="page">
@@ -248,6 +251,9 @@
     // Paper prints and the rest need the 4:3 middle of a wider poster.
     const printable = p.printReady !== false;
     const goods = [...(data.products || []).filter((g) => (g.id === "mug" ? p.mugReady : g.id === "canvas" ? p.canvasReady : g.id === "tshirt" || g.id === "sweatshirt" ? p.shirtReady : printable)), ...textiles].filter((g) => g.variants?.length);
+    // Offered only while the shop has the journal switched on. Its cover
+    // carries a name, or a pair's two, that the customer types here.
+    if (data.journal && p.status === "approved") goods.push(data.journal);
     const TITLES = { size: "Size", color: "Color", frame: "Frame" };
 
     const product = el("select", { id: `product-${p.id}` },
@@ -262,6 +268,30 @@
       el("div", { className: "row" }, el("label", { htmlFor: size.id }, "Size"), size),
       el("div", { className: "row" }, el("label", { htmlFor: paper.id }, "Paper"), paper));
     const goodsRows = el("div", { className: "print-form" });
+    const nameInputs = (p.pair ? ["First person’s name", "Second person’s name"] : ["Name on the cover"]).map((label, i) => {
+      const input = el("input", { type: "text", id: `journal-name-${i}-${p.id}`, maxLength: data.journal?.nameChars ?? 24, autocomplete: "off" });
+      input.addEventListener("input", () => { clearTimeout(coverTimer); coverTimer = setTimeout(drawCover, 500); });
+      return Object.assign(input, { row: el("div", { className: "row" }, el("label", { htmlFor: input.id }, label), input) });
+    });
+    const coverBox = el("figure", { className: "journal-cover", hidden: true });
+    const nameRows = el("div", { className: "print-form", hidden: true }, ...nameInputs.map((n) => n.row),
+      el("p", { className: "note" }, "Please check the spelling: it's printed just as you type it."), coverBox);
+    let coverTimer, coverTurn = 0, coverFor = null, coverArt = null;
+    async function drawCover() {
+      const names = nameInputs.map((n) => n.value), wanted = JSON.stringify(names), turn = ++coverTurn;
+      if (nameRows.hidden || !previewSrc || coverFor === wanted) return;
+      try {
+        const { coverPreview } = await import("/studio/src/journal.js");
+        coverArt ??= fetch(previewSrc).then((r) => r.blob()).then((b) => createImageBitmap(b));
+        const cover = await coverPreview(await coverArt, p.journalCover, names, 560);
+        if (turn !== coverTurn) return;
+        cover.setAttribute("role", "img");
+        cover.setAttribute("aria-label", `A preview of your journal's cover${names.some((n) => n.trim()) ? `, for ${names.join(" and ")}` : ""}`);
+        coverFor = wanted;
+        coverBox.replaceChildren(cover, el("figcaption", { className: "note" }, "A preview of your cover. We finish each one to suit its poster, so yours may differ a little."));
+        coverBox.hidden = false;
+      } catch { coverBox.hidden = true; }     // the order doesn't depend on the picture
+    }
     const mock = el("div", { hidden: true });
     const mockNote = el("p", { className: "note", hidden: true },
       "A preview on the print partner's own photo of the product, with your poster where they place it. Colors on a screen are only a guide.");
@@ -301,9 +331,12 @@
       const g = currentGoods();
       // Every mug carries one wide scene. Until this poster has one, it's
       // painted after the order, so the customer is told it takes longer.
-      const scene = g?.id === "mug";
-      const trimmed = wide && !scene && g?.id !== "tapestry";
-      detail.textContent = [scene ? `Your poster as one wide scene that wraps around the mug.${p.mugScene ? "" : " We expand your artwork to fit, so your mug will take extra time."}` : c?.detail,
+      const scene = g?.id === "mug", journal = g?.id === "journal";
+      nameRows.hidden = !journal;
+      nameInputs.forEach((n) => { n.required = journal; });
+      if (journal) drawCover();
+      const trimmed = wide && !scene && !journal && g?.id !== "tapestry";
+      detail.textContent = [scene ? `Your poster as one wide scene that wraps around the mug.${p.mugScene ? "" : " We expand your artwork to fit, so your mug will take extra time."}` : journal ? `${g.detail}. We make each one from its poster, so it will take extra time.` : c?.detail,
         trimmed && "This is slightly narrower than your poster, so a thin strip of background at each side isn't shown."].filter(Boolean).map((t) => (trimmed && !t.endsWith(".") ? `${t}.` : t)).join(" ");
       buy.disabled = !c;
       const show = !!(g && !scene && window.ProductMockup && ProductMockup.has(g.id) && previewSrc);
@@ -319,7 +352,7 @@
     const buy = el("button", { className: "buy metal-button wide", type: "submit" }, "Continue to checkout");
     form.append(
       el("div", { className: "row" }, el("label", { htmlFor: product.id }, "Printed on"), product),
-      paperRows, goodsRows, mock, mockNote, detail,
+      paperRows, goodsRows, mock, mockNote, detail, nameRows,
       el("div", { className: "row" }, el("label", { htmlFor: qty.id }, "How many"), qty),
       el("div", { className: "row" }, el("span", {}, "Total"), total),
       buy,
@@ -330,11 +363,18 @@
       e.preventDefault();
       const c = chosen();
       if (!c) return;
+      let names;
+      if (currentGoods()?.id === "journal") {
+        const { readyNames } = await import("/studio/src/journal.js").catch(() => ({}));
+        if (!readyNames) return complain(unreachable);
+        names = readyNames(nameInputs.map((n) => n.value));
+        if (!names) return complain("Please use letters for the name on the cover, without symbols or emoji.");
+      }
       buy.disabled = true; buy.textContent = "Taking you to checkout…";
       try {
         const { ok, body } = await call("/create-checkout-session", {
           posterId: p.id, pass: readPass(), productUid: c.productUid,
-          quantity: Number(qty.value), channel: "web",
+          quantity: Number(qty.value), channel: "web", ...(names ? { names } : {}),
         });
         if (ok && body.url) { window.location.href = body.url; return; }
         complain(body.error ?? "Couldn't start checkout. Please try again.");

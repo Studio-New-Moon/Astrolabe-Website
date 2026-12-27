@@ -31,7 +31,7 @@
   .orders .due{ margin-left: auto; color: var(--muted); font-size: 13px; }
   .orders .late{ color: var(--resist); }
   .badge{ font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--bright); }
-  .detail{ display: grid; gap: 16px; }
+  .detail{ display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .images{ display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
   .images figure{ margin: 0; }
   .images img{ display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid rgba(176,140,63,0.22); background: var(--panel); }
@@ -41,6 +41,28 @@
   .warn{ color: var(--resist); font-size: 13px; margin: 4px 0 0; }
   .row{ display: flex; flex-wrap: wrap; gap: 8px; }
   .row > *{ flex: 1 1 200px; min-width: 0; }
+  .journal [hidden]{ display: none !important; }
+  .journal-order{ display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 0; border-top: 1px solid rgba(176,140,63,.25); }
+  .journal-order span{ color: var(--muted); font-size: 13px; margin-right: auto; }
+  .journal-grid{ display: grid; gap: 16px; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+  @media (max-width: 760px){ .journal-grid{ grid-template-columns: minmax(0, 1fr); } }
+  .journal figure{ margin: 0; }
+  .journal figure canvas, .journal figure img{ display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; border-radius: 3px; }
+  .journal figure.old img{ opacity: .45; }
+  .journal figcaption{ color: var(--muted); font-size: 12px; margin-top: 6px; text-align: center; }
+  .journal-art{ position: relative; border-radius: 8px; overflow: hidden; user-select: none; }
+  .journal-art canvas{ display: block; width: 100%; height: auto; }
+  .journal-art .ring{ position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); padding: 0; background: none; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.55); cursor: grab; touch-action: none; }
+  .journal-art .ring.on{ border-color: #ffd36b; border-width: 3px; z-index: 1; }
+  .journal-art .ring.spot{ border-style: dashed; }
+  .journal-art .ring:focus-visible{ outline: 3px solid #7fd4ff; }
+  .journal-art .ring b{ position: absolute; left: 50%; top: -12px; transform: translateX(-50%); min-width: 22px; border-radius: 11px; background: #14100A; color: #ffd36b; font: 600 12px/22px -apple-system, sans-serif; }
+  .journal-tabs{ display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .journal-tabs button{ min-width: 38px; min-height: 38px; background: none; color: var(--ink); border: 1px solid rgba(176,140,63,.4); border-radius: 6px; cursor: pointer; font: inherit; }
+  .journal-tabs button[aria-pressed="true"]{ background: var(--bright); color: #1a130c; }
+  .journal-fields{ display: grid; gap: 10px; margin-bottom: 10px; }
+  .journal-fields[hidden]{ display: none; }
+  .journal-check{ font-size: 14px; }
   .edges{ position: relative; }
   .edges img{ display: block; }
   .edges .edge{ position: absolute; top: 0; bottom: 0; background: rgba(215,30,30,0.45); }
@@ -84,6 +106,7 @@
   import { textileBlob, textilesFor, widePaintingProblem } from "/studio/src/textiles.js";
   import { CANVAS_FILES, canvasFileBlob } from "/studio/src/canvas.js";
   import { shirtFileBlob } from "/studio/src/shirt.js";
+  import { journalStep } from "/studio/src/journal-step.js";
 
   const KEY = "astrolabe.studioKey";
   const $ = (id) => document.getElementById(id);
@@ -146,7 +169,7 @@
       const late = p.status === "in_progress" || p.status === "changes_requested"
         ? Date.parse(p.dueBy) < Date.now() : false;
       const button = el("button", { type: "button" },
-        el("span", { className: "badge" }, (p.testMode ? "Test · " : "") + (LABELS[p.status] ?? p.status) + (p.pair ? " · Pair" : "") + (p.mugsWaiting?.length ? " · Mug waiting" : "") + (p.tapestriesWaiting?.length ? " · Tapestry waiting" : "")),
+        el("span", { className: "badge" }, (p.testMode ? "Test · " : "") + (LABELS[p.status] ?? p.status) + (p.pair ? " · Pair" : "") + (p.mugsWaiting?.length ? " · Mug waiting" : "") + (p.tapestriesWaiting?.length ? " · Tapestry waiting" : "") + (p.journalsWaiting?.length ? " · Journal waiting" : "")),
         el("span", {}, p.email),
         el("span", { className: "due" + (late ? " late" : "") },
           p.status === "approved" ? `approved ${longDay(p.approvedAt)}` : `due ${longDay(p.dueBy)}${late ? " (late)" : ""}`));
@@ -507,7 +530,12 @@
       send);
     if (p.status === "approved") work.append(el("p", { className: "note" }, "The customer has approved this one. Uploading a new file now changes what they download and print."));
 
-    box.replaceChildren(head, ...placements, work);
+    const journal = !p.final || !p.journalChoices?.length ? [] : [journalStep(p, { api, el, tell, complain, renderList, getArt: async () => {
+      const res = await api(`/studio/file?poster=${p.id}&which=final`);
+      if (!res.ok) throw new Error("couldn't read the artwork");
+      return res.blob();
+    } })];
+    box.replaceChildren(head, ...placements, work, ...journal);
 
     if (p.hasDraft) imageFor(p.id, "draft").then((u) => { if (u) { draftFig.prepend(el("img", { src: u, alt: "FLUX draft" })); draftFig.querySelector("figcaption").textContent = "FLUX draft, a starting point only"; } }).catch(() => {});
     if (p.final) imageFor(p.id, "final").then((u) => { if (u) finalFig.prepend(withEdges(p, el("img", { src: u, alt: "Your artwork" }))); }).catch(() => {});
